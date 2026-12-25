@@ -252,15 +252,18 @@ test('an open tab stays in the address and survives a reload', async () => {
   assert.deepEqual(logs, []);
 });
 
+// Playwright ignores content-visibility in WebKit, so ask the browser itself.
+const shows = (page, selector, visible) =>
+  page.waitForFunction(([s, v]) => document.querySelector(s).checkVisibility() === v, [selector, visible]);
+
 test('links reopen what was closed or filtered out since', async () => {
   const { page } = await open(topics);
-  const claim = page.locator('#claim');
   await page.locator('#to-claim').click();
-  await claim.waitFor();
+  await shows(page, '#claim', true);
   await page.evaluate(() => Aglaea.set('topic', 'first-topic'));
-  await claim.waitFor({ state: 'hidden' });
+  await shows(page, '#claim', false);
   await page.locator('#to-claim').click();
-  await claim.waitFor();
+  await shows(page, '#claim', true);
 
   const row = page.locator('#row-b');
   for (let i = 0; i < 2; i++) {
@@ -327,7 +330,7 @@ test('page search can open a closed tab where the browser supports it', async ()
   assert.equal(await last.evaluate((el) => el.getBoundingClientRect().height), 0);
   if ((await last.getAttribute('hidden')) === null) return; // Falls back to display: none.
   await last.evaluate((el) => el.dispatchEvent(new Event('beforematch', { bubbles: true })));
-  await page.locator('#claim').waitFor();
+  await shows(page, '#claim', true);
   assert.equal(await page.getByRole('tab', { selected: true }).textContent(), 'Last topic');
 });
 
