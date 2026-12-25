@@ -25,7 +25,7 @@
 | 變數與顯示 | `ag-var`、`ag-let`、`ag-text`、`ag-show`、`ag-attr`、`ag-set` |
 | 文件 | `ag-tabs`、`ag-steps`、`ag-table`、`ag-copy` |
 
-列印時會展開所有分頁、步驟、註解與 `<details>`。註解、自測與逐項審核不需要專用屬性，寫法範本在使用說明裡。
+列印時會展開所有分頁、步驟、註解與 `<details>`，並隱藏複製按鈕。註解、自測與逐項審核不需要專用屬性，寫法範本在使用說明裡。
 
 ```sh
 aglaea-js check report.html    # 檢查

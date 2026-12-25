@@ -193,6 +193,21 @@ export function check(html) {
     else ids.set(id, el);
   }
 
+  for (const el of elements) {
+    const href = el.tagName === 'a' ? attr(el, 'href')?.trim() : undefined;
+    if (!/^#./.test(href ?? '') || href.startsWith('#:~:')) continue;
+    let id = href.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // Keep the raw text when it is not valid encoding.
+    }
+    if (!ids.has(id) && id.toLowerCase() !== 'top') {
+      const near = closestName(id, ids.keys());
+      add('error', el, 'href', `This link goes to "#${id}", but no element has that id`, near ? `Did you mean "#${near}"?` : `Add id="${id}" to the element it should open`);
+    }
+  }
+
   const radios = new Map();
   each('var', (el, raw, attribute) => {
     const name = raw.trim();
@@ -280,12 +295,14 @@ export function check(html) {
       if (asNumbers(texts) || !filled.length) return;
       if (filled.some((text) => /^\d{1,2}[/.]\d{1,2}([/.]\d{2,4})?$/.test(text))) {
         add('warning', header, '', `The dates in "${title}" would sort as text`, 'Add ag-value="YYYY-MM-DD" to each cell');
+      } else if (filled.some((text) => /\d.*(±|\+\/-|×\s*10)/.test(text))) {
+        add('warning', header, '', `Some values in "${title}" cannot be read as numbers in one unit, so the column would sort as text`, 'Add ag-value to each cell with the main number in one unit');
       } else if (filled.every((text) => /^[^\d]{0,4}[-−]?[\d,.]+\s*\D{0,6}$/.test(text))) {
         add('warning', header, '', `The numbers in "${title}" use different units and would sort as text`, 'Add ag-value to each cell with the number in one unit');
       }
     });
     if (!options.length && !headers.some((header) => own(header, 'filter'))) {
-      add('warning', el, attribute, `${attribute} is empty, so it does nothing`, 'Use "sort", "search" or both, or add ag-filter to a <th>');
+      add('warning', el, attribute, `${attribute} is empty, so it does nothing`, 'Use "sort", "search" or "stack", or add ag-filter to a <th>');
     }
   });
 

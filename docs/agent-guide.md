@@ -46,13 +46,12 @@
 | `ag-attr="width: cost / 10; fill: cost > 2000 ? 'red' : 'green'"` | 任何元素，含 SVG | 更新屬性。不能改事件、網址和 `style`。 |
 | `ag-set="users = 8000; plan = 'pro'"` | `button` | 點擊時依序改變變數。 |
 | `ag-copy="users plan cost"` | `button` | 複製變數，可包含 `ag-let` 的變數；留空則複製所有 `ag-var`。 |
-
 | `ag-copy="#prompt"` | `button` | 複製該 id 元素的文字，例如指令或提示詞。 |
-| `ag-tabs="plan"` | 容器 | 每個直接子元素是一頁，要有 `id`（變數的值）；其中第一個 `h1` 到 `h6` 是頁籤文字，沒有標題時用 `aria-label`。初始顯示第一頁。用 `<a href="#該頁的id">` 就能連到並打開分頁。 |
+| `ag-tabs="plan"` | 容器 | 每個直接子元素是一頁，要有 `id`（變數的值）；其中第一個 `h1` 到 `h6` 是頁籤文字，沒有標題時用 `aria-label`。初始顯示第一頁。用 `<a href="#該頁的id">` 就能連到並打開分頁，連到分頁裡的任何 `id` 也可以。放在最前面的標題只在列印時顯示，因為頁籤已有相同文字。 |
 | `ag-steps="step"` | `ol` 或容器 | 每個直接子元素是一步，變數從 1 起算，自動加上前後按鈕。 |
-| `ag-table="sort search"` | `table` | 排序、搜尋，可只寫一個。要有一列 `thead` 和一個 `tbody`，不能合併儲存格。空白與「—」永遠排在最後。 |
+| `ag-table="sort search stack"` | `table` | 排序、搜尋、手機上每列改成卡片，可只寫需要的。五欄以上建議加 `stack`。要有一列 `thead` 和一個 `tbody`，不能合併儲存格。空白與「—」永遠排在最後。 |
 | `ag-filter="team"` | 上述表格的 `th` | 加上篩選選單。變數初始為 `''`，代表全部。 |
-| `ag-value="1536"` | 上述表格的 `td` | 指定排序用的值。同一欄單位不同或日期不是 `YYYY-MM-DD` 時才需要。 |
+| `ag-value="1536"` | 上述表格的 `td` | 指定排序用的值。同一欄單位不同、使用 `× 10⁻³` 或日期不是 `YYYY-MM-DD` 時才需要。`12.4 ± 0.8 ms` 和 `12.4 (11.6–13.2) ms` 會依主要數值排序，不必加。 |
 
 `ag-*` 都可以改寫成 `data-ag-*`。不要自己寫頁籤按鈕、上一步按鈕、搜尋框或排序箭頭，函式庫會加上，也會處理鍵盤操作、ARIA 角色與列印。`ag-tabs`、`ag-steps`、`ag-filter` 會自己宣告變數，不需要另寫 `ag-var`，也能用在 `ag-set`、`ag-copy` 和算式裡。
 
@@ -125,7 +124,24 @@
 <button ag-copy="d1 note1">複製審核結果給 agent</button>
 ```
 
+**主題分頁：** 結論放在分頁外面，每頁一個主題，建議 3 到 6 頁。用一般連結從結論連到證據，再連回來。
+
+```html
+<p id="claim-1">加索引能讓匯出達標，依據是<a href="#fig-1">表 1</a>。</p>
+<div ag-tabs="topic" aria-label="主題">
+  <section id="database"><h2>資料庫</h2>
+    <figure id="fig-1"><table><tr><th>加索引後</th><td>840 ± 35 ms</td></tr></table>
+      <figcaption>表 1：實測，n = 5，± 為標準差。<a href="#claim-1">回到結論</a></figcaption></figure>
+  </section>
+  <section id="method"><h2>方法與來源</h2><p>每個條件重複執行五次。</p></section>
+</div>
+```
+
 **並排比較：** 用 CSS grid，不需要 `ag-*`。
+
+## 調整外觀
+
+函式庫產生的控制項可以用 CSS 選取：`[aglaea-ui="tabs"]`、`[aglaea-ui="steps"]`、`[aglaea-ui="table"]`，以及排序標題 `[aglaea-sort]`。強調色和圓角用 `--ag-accent`、`--ag-radius`。
 
 ## 完成後檢查
 
@@ -133,7 +149,7 @@
 npx aglaea-js check report.html
 ```
 
-依照每則訊息的 `fix` 修正，直到顯示 `0 errors, 0 warnings`。
+依照每則訊息的 `fix` 修正，直到顯示 `0 errors, 0 warnings`。檢查工具會找出連到不存在 `id` 的頁內連結，但不會判斷證據是否真的支持結論。交付前請逐一對照每個結論引用的數字、單位和條件。
 
 ## 連動圖表庫
 
