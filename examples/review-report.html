@@ -10,6 +10,19 @@
     th, td { padding: 0.4rem 0.75rem; border-bottom: 1px solid #8885; text-align: left; }
     pre { padding: 1rem; background: #8882; overflow-x: auto; }
     [popover] { max-width: 20rem; padding: 1rem; }
+
+    /* 函式庫產生的控制項 */
+    [aglaea-ui] { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-block: 1rem; }
+    [role="tablist"] { gap: 0; border-bottom: 1px solid; }
+    [role="tab"] { font: inherit; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.5rem 1rem; }
+    [role="tab"][aria-selected="true"] { border-bottom-color: currentColor; font-weight: 700; }
+    [aria-disabled="true"] { opacity: 0.5; }
+    [aglaea-sort] { all: unset; cursor: pointer; }
+    [aglaea-sort]:focus-visible { outline: 2px solid; }
+    [aglaea-sort]::after { content: " ↕"; opacity: 0.5; }
+    [aria-sort="ascending"] > [aglaea-sort]::after { content: " ↑"; opacity: 1; }
+    [aria-sort="descending"] > [aglaea-sort]::after { content: " ↓"; opacity: 1; }
+    @media screen { [aglaea-title] { display: none; } }
   </style>
   <script src="../dist/aglaea.min.js"></script>
 </head>

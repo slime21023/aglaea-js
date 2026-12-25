@@ -33,7 +33,7 @@
 </html>
 ```
 
-寫好並檢查後，用 `npx aglaea-js inline report.html` 把函式庫和樣式檔嵌進同一個檔案。
+寫好並檢查後，用 `npx aglaea-js inline report.html` 把函式庫嵌進同一個檔案。
 
 ## 屬性
 
@@ -47,9 +47,9 @@
 | `ag-set="users = 8000; plan = 'pro'"` | `button` | 點擊時依序改變變數。 |
 | `ag-copy="users plan cost"` | `button` | 複製變數，可包含 `ag-let` 的變數；留空則複製所有 `ag-var`。 |
 | `ag-copy="#prompt"` | `button` | 複製該 id 元素的文字，例如指令或提示詞。 |
-| `ag-tabs="plan"` | 容器 | 每個直接子元素是一頁，要有 `id`（變數的值）；其中第一個 `h1` 到 `h6` 是頁籤文字，沒有標題時用 `aria-label`。初始顯示第一頁。用 `<a href="#該頁的id">` 就能連到並打開分頁，連到分頁裡的任何 `id` 也可以。放在最前面的標題只在列印時顯示，因為頁籤已有相同文字。 |
+| `ag-tabs="plan"` | 容器 | 每個直接子元素是一頁，要有 `id`（變數的值）；其中第一個 `h1` 到 `h6` 是頁籤文字，沒有標題時用 `aria-label`。初始顯示第一頁。用 `<a href="#該頁的id">` 就能連到並打開分頁，連到分頁裡的任何 `id` 也可以。 |
 | `ag-steps="step"` | `ol` 或容器 | 每個直接子元素是一步，變數從 1 起算，自動加上前後按鈕。 |
-| `ag-table="sort search stack"` | `table` | 排序、搜尋、手機上每列改成卡片，可只寫需要的。五欄以上建議加 `stack`。要有一列 `thead` 和一個 `tbody`，不能合併儲存格。空白與「—」永遠排在最後。 |
+| `ag-table="sort search"` | `table` | 排序與搜尋，可只寫需要的。要有一列 `thead` 和一個 `tbody`，不能合併儲存格。空白與「—」永遠排在最後。 |
 | `ag-filter="team"` | 上述表格的 `th` | 加上篩選選單。變數初始為 `''`，代表全部。 |
 | `ag-value="1536"` | 上述表格的 `td` | 指定排序用的值。同一欄單位不同、使用 `× 10⁻³` 或日期不是 `YYYY-MM-DD` 時才需要。`12.4 ± 0.8 ms` 和 `12.4 (11.6–13.2) ms` 會依主要數值排序，不必加。 |
 
@@ -139,35 +139,38 @@
 
 **並排比較：** 用 CSS grid，不需要 `ag-*`。
 
-## 外觀
+## 外觀由頁面決定
 
-想要現成的報告版面時，載入樣式檔，並在 `main` 加上 `ag-look`。樣式檔放在自己的 `<style>` 前面，自己的樣式才會優先。
+函式庫只管行為，不提供配色、字型、版面或控制項外觀。沒寫 CSS 時，產生的控制項就是瀏覽器預設的樣子。它只會隱藏沒打開的內容、在列印時展開，以及標出寫錯的地方。
 
-```html
-<link rel="stylesheet" href="aglaea.min.css">
-<script src="aglaea.min.js"></script>
-...
-<main ag-look>
-  <header><h1>結論寫成標題</h1><p class="lead">一句摘要。</p><p class="meta">資料來源與日期</p></header>
-  <section><h2>一節一個重點</h2><p>內文</p><aside><b>旁註標題</b>補充說明</aside></section>
-</main>
+用 CSS 選取這些元素和狀態：
+
+| 選取器 | 對象 |
+| --- | --- |
+| `[aglaea-ui="tabs"]`、`[role="tab"]` | 頁籤列與頁籤，選中時有 `aria-selected="true"` |
+| `[aglaea-ui="steps"]` | 步驟按鈕列，到頭尾時按鈕有 `aria-disabled="true"` |
+| `[aglaea-ui="table"]` | 搜尋與篩選列 |
+| `[aglaea-sort]` | 排序標題裡的按鈕，排序中的 `th` 有 `aria-sort="ascending"` 或 `"descending"` |
+| `[aglaea-title]` | 和頁籤文字相同的分頁標題，可在螢幕上隱藏，列印時保留 |
+
+可以直接複製這份基本樣式再修改：
+
+```css
+/* 函式庫產生的控制項 */
+[aglaea-ui] { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-block: 1rem; }
+[role="tablist"] { gap: 0; border-bottom: 1px solid; }
+[role="tab"] { font: inherit; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.5rem 1rem; }
+[role="tab"][aria-selected="true"] { border-bottom-color: currentColor; font-weight: 700; }
+[aria-disabled="true"] { opacity: 0.5; }
+[aglaea-sort] { all: unset; cursor: pointer; }
+[aglaea-sort]:focus-visible { outline: 2px solid; }
+[aglaea-sort]::after { content: " ↕"; opacity: 0.5; }
+[aria-sort="ascending"] > [aglaea-sort]::after { content: " ↑"; opacity: 1; }
+[aria-sort="descending"] > [aglaea-sort]::after { content: " ↓"; opacity: 1; }
+@media screen { [aglaea-title] { display: none; } }
 ```
 
-`main` 的直接子元素用 `header`、`section`，或主題分頁的 `ag-tabs` 容器。預設就是簡潔版面，選項可以任意搭配，例如 `ag-look="serif compact"`：
-
-| 選項 | 作用 | 適合 |
-| --- | --- | --- |
-| `serif` | 改用宋體 | 正式文件 |
-| `compact` | 字和間距都縮小 | 內容多、要列印 |
-| `cover` | 開場改成滿版色塊 | 對外分享 |
-| `inline` | 旁註放在內文中，不放旁邊 | 沒有旁註，或旁註必讀 |
-
-- **可用的 class：** `lead` 摘要、`meta` 次要資訊、`num` 數字欄靠右（`th` 和 `td` 都要加）、`good` 與 `bad` 狀態顏色、`primary` 最主要的按鈕。顏色只是輔助，狀態要寫成文字。
-- **參照資訊：** 旁註用 `aside`，名詞用 popover，附錄用 `details`。
-- **換顏色與尺寸：** 在自己的 `<style>` 用 `:root { --ag-accent: #0b6b57; }` 改變數。可改 `--ag-accent`、`--ag-on-accent`（強調色上的文字）、`--ag-bg`、`--ag-ink`、`--ag-muted`、`--ag-line`、`--ag-panel`、`--ag-good`、`--ag-bad`、`--ag-font`、`--ag-size`、`--ag-gap`、`--ag-width`、`--ag-side`、`--ag-radius`。深淺色要不同時，用 `light-dark(淺色, 深色)`。
-- **SVG 圖表** 也能用這些變數，例如 `fill="var(--ag-accent)"`，深色模式會跟著變。
-
-函式庫產生的控制項可以用 CSS 選取：`[aglaea-ui="tabs"]`、`[aglaea-ui="steps"]`、`[aglaea-ui="table"]`，以及排序標題 `[aglaea-sort]`。沒有用 `ag-look` 時，`--ag-accent` 和 `--ag-radius` 也能改這些控制項。
+完整的報告版面見 `examples/decision-report.html`，包含深淺色、旁註、手機版表格與列印，可以複製整段 `<style>`。
 
 ## 完成後檢查
 

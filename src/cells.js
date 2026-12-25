@@ -35,7 +35,7 @@ export function asNumbers(texts) {
 /** Reads the words of ag-table. */
 export function tableOptions(source) {
   const options = source.trim().split(/\s+/).filter(Boolean);
-  const wrong = options.find((option) => !['sort', 'search', 'stack'].includes(option));
-  if (wrong) throw new Error(`Unknown option "${wrong}". Use "sort", "search" and "stack"; add ag-filter to a <th> to filter`);
+  const wrong = options.find((option) => !['sort', 'search'].includes(option));
+  if (wrong) throw new Error(`Unknown option "${wrong}". Use "sort" and "search"; add ag-filter to a <th> to filter`);
   return options;
 }

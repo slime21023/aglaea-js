@@ -50,7 +50,7 @@ export function bindPanels(el, source, { state, get, set, live, labels }) {
     const heading = panel.querySelector('h1,h2,h3,h4,h5,h6');
     const title = panel.getAttribute('aria-label') ?? heading?.textContent.trim();
     if (!panel.id || !title) throw new Error('Each tab needs an id and a heading or aria-label');
-    // The tab already shows this heading. It stays in print and for screen readers.
+    // The tab already shows this heading, so mark it for pages that want to hide it on screen.
     if (heading === panel.firstElementChild && heading?.textContent.trim() === title) heading.setAttribute('aglaea-title', '');
     return title;
   });
@@ -70,7 +70,7 @@ export function bindPanels(el, source, { state, get, set, live, labels }) {
     panel.setAttribute('aria-labelledby', tab.id);
     return tab;
   });
-  list.append(...tabs);
+  list.append(...tabs.flatMap((tab) => [tab, ' ']));
   list.addEventListener('keydown', ({ key }) => {
     const now = panels.findIndex((panel) => panel.id === get(name));
     const last = tabs.length - 1;
@@ -126,7 +126,7 @@ export function bindSteps(el, source, { state, get, set, live, labels, words }) 
   };
   const back = move(words.previous, -1);
   const next = move(words.next, 1);
-  bar.append(back, count, next);
+  bar.append(back, ' ', count, ' ', next);
   el.after(bar);
 
   // Hidden items do not count, so number the list items explicitly.

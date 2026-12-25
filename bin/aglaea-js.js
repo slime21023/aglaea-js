@@ -35,14 +35,11 @@ function runCheck(files, json) {
 }
 
 function runInline(file, output = file) {
-  const [library, look] = ['aglaea.min.js', 'aglaea.min.css'].map((name) => {
-    const path = new URL(`../dist/${name}`, import.meta.url);
-    if (!existsSync(path)) stop(`dist/${name} is missing. Run "npm run build" first`);
-    return readFileSync(path, 'utf8');
-  });
+  const library = new URL('../dist/aglaea.min.js', import.meta.url);
+  if (!existsSync(library)) stop('dist/aglaea.min.js is missing. Run "npm run build" first');
   let html;
   try {
-    html = inline(read(file), library, look);
+    html = inline(read(file), readFileSync(library, 'utf8'));
   } catch (error) {
     stop(`${file}: ${error.message}`);
   }
