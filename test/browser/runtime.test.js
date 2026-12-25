@@ -7,6 +7,8 @@ import { check } from '../../src/check.js';
 
 const review = readFileSync(new URL('../../examples/review-report.html', import.meta.url), 'utf8');
 const library = readFileSync(new URL('../../dist/aglaea.min.js', import.meta.url), 'utf8');
+const look = readFileSync(new URL('../../dist/aglaea.min.css', import.meta.url), 'utf8');
+const decision = readFileSync(new URL('../../examples/decision-report.html', import.meta.url), 'utf8');
 const example = readFileSync(new URL('../../examples/cost-report.html', import.meta.url), 'utf8');
 // No eval, no network and no inline styles added by script.
 const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">`;
@@ -344,4 +346,71 @@ test('a page that restyles [hidden] still prints every tab', async () => {
   assert.equal(await page.locator('#claim').isVisible(), false);
   await page.emulateMedia({ media: 'print' });
   assert.equal(await page.locator('#claim').isVisible(), true);
+});
+
+const styled = (body, style = '') =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>${look}</style><style>${style}</style><script>${library}</script></head><body>${body}</body></html>`;
+
+test('every mix of looks fits wide, medium and phone screens', async () => {
+  const words = ['serif', 'compact', 'cover', 'inline'];
+  const mixes = Array.from({ length: 16 }, (_, i) => words.filter((_, bit) => (i >> bit) & 1).join(' '));
+  const tabs = `<div ag-tabs="topic" aria-label="Topics">${['One', 'Two', 'Three', 'Four', 'Five', 'Six']
+    .map((name) => `<section id="${name}"><h2>${name} longer title</h2><p>Text</p></section>`).join('')}</div>`;
+  const html = inline(decision, library, look).replace('</main>', `${tabs}</main>`);
+  const { page, logs } = await open(html);
+  const wide = [];
+  for (const width of [1280, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mix of mixes) {
+      const extra = await page.evaluate((value) => {
+        const report = document.querySelector('[ag-look]');
+        report.setAttribute('ag-look', value);
+        // Code blocks and tab lists scroll on their own.
+        const past = [...report.querySelectorAll('*')].filter(
+          (el) => el.checkVisibility() && !el.closest('pre, [role=tablist]') && el.getBoundingClientRect().right > innerWidth + 1,
+        );
+        return document.documentElement.scrollWidth > innerWidth ? ['page'] : past.map((el) => el.outerHTML.slice(0, 80));
+      }, mix);
+      if (extra.length) wide.push([width, mix, extra[0]]);
+    }
+  }
+  assert.deepEqual(wide, []);
+  assert.deepEqual(logs, []);
+});
+
+test('each look changes one thing, and the page can override it', async () => {
+  const body = (value) => `<main ag-look="${value}"><header><h1>Title</h1></header>
+    <section><h2>Part</h2><p>Text</p><aside>Note</aside></section></main>`;
+  const measure = async (value, style) => {
+    const { page } = await open(styled(body(value), style), { viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
+    return page.evaluate(() => {
+      const css = (selector) => getComputedStyle(document.querySelector(selector));
+      const left = (selector) => document.querySelector(selector).getBoundingClientRect().left;
+      return {
+        serif: /serif TC/i.test(css('main').fontFamily),
+        size: css('main').fontSize,
+        cover: css('header').backgroundColor,
+        beside: left('aside') > left('p') + 100,
+      };
+    });
+  };
+  const plain = { serif: false, size: '17px', cover: 'rgba(0, 0, 0, 0)', beside: true };
+  assert.deepEqual(await measure(''), plain);
+  assert.deepEqual(await measure('serif'), { ...plain, serif: true });
+  assert.deepEqual(await measure('compact'), { ...plain, size: '15px' });
+  assert.deepEqual(await measure('cover'), { ...plain, cover: 'rgb(23, 70, 209)' });
+  assert.deepEqual(await measure('inline'), { ...plain, beside: false });
+  const own = ':root { --ag-accent: rgb(1, 2, 3); --ag-size: 20px } aside { grid-column: 1 }';
+  assert.deepEqual(await measure('compact cover', own), { ...plain, size: '20px', cover: 'rgb(1, 2, 3)', beside: false });
+});
+
+test('the stylesheet leaves pages without ag-look alone', async () => {
+  const { page } = await open(styled('<main><h1>Title</h1><p>Text</p><button>Go</button></main>'));
+  const read = () => page.evaluate(() => ['body', 'h1', 'p', 'button'].map((name) => {
+    const { margin, font, color, backgroundColor, padding } = getComputedStyle(document.querySelector(name));
+    return { margin, font, color, backgroundColor, padding };
+  }));
+  const withSheet = await read();
+  await page.evaluate(() => document.querySelectorAll('style').forEach((el) => el.remove()));
+  assert.deepEqual(withSheet, await read());
 });
