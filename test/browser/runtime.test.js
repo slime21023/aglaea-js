@@ -95,6 +95,13 @@ test('recovers from an empty number and keeps controls in sync', async () => {
   assert.deepEqual(logs, []);
 });
 
+test('uses a hidden input as state without a visible control', async () => {
+  const { page } = await open(wrap(`<input type="hidden" ag-var="panel" value="a"><button ag-set="panel = 'b'">B</button>
+    <p ag-show="panel == 'a'">A</p><p ag-show="panel == 'b'" hidden>B</p>`));
+  await page.getByRole('button').click();
+  assert.deepEqual(await page.locator('p').evaluateAll((all) => all.map((p) => p.hidden)), [true, false]);
+});
+
 test('Aglaea.watch groups changes and can stop', async () => {
   const { page } = await open(wrap('<p ag-let="double = n * 2"></p><input type="number" ag-var="n" value="1">'));
   const seen = await page.evaluate(async () => {

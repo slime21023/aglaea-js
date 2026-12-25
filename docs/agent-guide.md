@@ -39,20 +39,20 @@
 
 | 屬性 | 用在 | 作用 |
 | --- | --- | --- |
-| `ag-var="users"` | `input`、`select`、`textarea` | 綁定變數，初始值取自元素。range 和 number 是數字，checkbox 是 true 或 false，其餘是文字。`select` 或文字欄位要當數字時，加 `ag-type="number"`。 |
+| `ag-var="users"` | `input`、`select`、`textarea` | 綁定變數，初始值取自元素。range 和 number 是數字，checkbox 是 true 或 false，其餘是文字。`select` 或文字欄位要當數字時，加 `ag-type="number"`。沒有對應控制項的狀態用 `<input type="hidden" ag-var="panel" value="a">`，再以 `ag-set` 改變。 |
 | `ag-let="cost = users * 3; vat = cost * 0.05"` | 任何元素 | 宣告唯讀的計算變數或常數，全頁都能使用。 |
-| `ag-text="cost"` | 只含文字的元素 | 顯示結果。格式用 `ag-format`：`number 1`、`percent 0`、`currency TWD 0`，最後的數字是小數位數。 |
+| `ag-text="cost"` | 只含文字的元素 | 顯示結果。格式用 `ag-format`：`number 1`、`percent 0`、`currency TWD 0`，最後的數字是小數位數。不寫時，數字會加千分位並最多保留兩位小數，所以 1000 的初始文字是 `1,000`。`percent` 會自動乘以 100 並加上 `%`。 |
 | `ag-show="cost > 2000"` | 任何元素 | 成立時才顯示。 |
 | `ag-attr="width: cost / 10; fill: cost > 2000 ? 'red' : 'green'"` | 任何元素，含 SVG | 更新屬性。不能改事件、網址和 `style`。 |
 | `ag-set="users = 8000; plan = 'pro'"` | `button` | 點擊時依序改變變數。 |
-| `ag-copy="users plan cost"` | `button` | 複製變數，留空則複製所有 `ag-var`。 |
+| `ag-copy="users plan cost"` | `button` | 複製變數，可包含 `ag-let` 的變數；留空則複製所有 `ag-var`。 |
 
 `ag-*` 都可以改寫成 `data-ag-*`。
 
 ## 算式
 
 - 可用：數字、`'文字'`、`true`、`false`、變數、`+ - * / % **`、`== != < > <= >=`、`&& || !`、`條件 ? a : b`、括號。
-- 函式只有：`min max round floor ceil abs sqrt pow log exp`。`round(x, 2)` 保留兩位小數。
+- 函式只有：`min max round floor ceil abs sqrt pow log exp`。`round(x)` 取整數，`round(x, 2)` 保留兩位小數。
 - 不可用：`Math.round()`、`a.b`、`a[0]`、箭頭函式和其他 JS。
 - 不會自動轉換型別：數字不能和文字比較，寫 `count == 3`，不要寫 `count == '3'`。
 
