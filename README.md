@@ -16,11 +16,23 @@
 - **沒有腳本也能讀：** 頁面本身就是普通 HTML。
 - **可事先檢查：** `aglaea-js check` 不開瀏覽器就能指出錯誤位置與修法。
 
-用法見 [給 agent 的使用說明](docs/agent-guide.md)，範例見 [`examples/cost-report.html`](examples/cost-report.html)（先執行 `npm run build`）。
+用法見 [給 agent 的使用說明](docs/agent-guide.md)，範例見 [成本評估](examples/cost-report.html) 與 [效能檢視](examples/review-report.html)（先執行 `npm run build`）。
 
-## 目前進度
+## 功能
 
-0.1.0 包含變數、計算、顯示、設定值、複製回傳與檢查工具，尚未發佈到 npm。分頁、步驟、表格、註解、自測與列印樣式還沒有實作。
+| 類別 | 屬性 |
+| --- | --- |
+| 變數與顯示 | `ag-var`、`ag-let`、`ag-text`、`ag-show`、`ag-attr`、`ag-set` |
+| 文件 | `ag-tabs`、`ag-steps`、`ag-table`、`ag-copy` |
+
+列印時會展開所有分頁、步驟、註解與 `<details>`。註解、自測與逐項審核不需要專用屬性，寫法範本在使用說明裡。
+
+```sh
+aglaea-js check report.html    # 檢查
+aglaea-js inline report.html   # 把函式庫嵌進報告
+```
+
+目前尚未發佈到 npm。
 
 ## 開發
 
@@ -28,7 +40,7 @@
 npm install
 npm run build         # 產生 dist/aglaea.min.js，壓縮後超過 10 KB 會失敗
 npm test              # 單元測試
-npm run test:browser  # Chromium 測試，需先執行 npx playwright install chromium
+npm run test:browser  # 需先執行 npx playwright install；以 BROWSER=firefox 或 webkit 切換
 ```
 
 ## 授權
