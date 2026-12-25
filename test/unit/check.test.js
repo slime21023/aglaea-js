@@ -138,15 +138,3 @@ test('accepts every example in the agent guide', () => {
   assert.ok(recipes.length >= 4);
   for (const recipe of recipes) assert.deepEqual(messages(recipe), [], recipe);
 });
-
-test('checks ag-look options and the stylesheet they need', () => {
-  const link = '<link rel="stylesheet" href="aglaea.min.css">';
-  assert.deepEqual(messages(`${link}<main ag-look></main>`), []);
-  assert.deepEqual(messages(`<style>/*! aglaea-js */</style><main data-ag-look="serif compact cover inline"></main>`), []);
-  only(`${link}<main ag-look="serif compat"></main>`, /no option "compat" .*"compact"/);
-  only(`${link}<main ag-look="dashboard"></main>`, /Options: serif, compact, cover, inline/);
-  only('<main ag-look></main>', /needs the AglaeaJS stylesheet .*aglaea\.min\.css/);
-  only(`${link}<main ag-look></main><div ag-look></div>`, /Only one element/);
-  // The look alone needs no script.
-  assert.deepEqual(check(`<!doctype html><html lang="en"><title>T</title>${link}<main ag-look></main>`), []);
-});

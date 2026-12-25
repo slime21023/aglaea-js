@@ -7,7 +7,6 @@ import { check } from '../../src/check.js';
 
 const review = readFileSync(new URL('../../examples/review-report.html', import.meta.url), 'utf8');
 const library = readFileSync(new URL('../../dist/aglaea.min.js', import.meta.url), 'utf8');
-const look = readFileSync(new URL('../../dist/aglaea.min.css', import.meta.url), 'utf8');
 const decision = readFileSync(new URL('../../examples/decision-report.html', import.meta.url), 'utf8');
 const example = readFileSync(new URL('../../examples/cost-report.html', import.meta.url), 'utf8');
 // No eval, no network and no inline styles added by script.
@@ -235,7 +234,7 @@ for (const javaScriptEnabled of [true, false]) {
 
 const TOPICS = `<style>button { padding: 20px; border: 5px solid; min-height: 80px } main { max-width: 300px } .one [role=tablist] { flex-wrap: nowrap; overflow-x: auto } [role=tab] { flex: none }</style>
   <main><a id="to-row" href="#row-b">Row B</a> <a id="to-claim" href="#claim">Claim</a>
-  <table ag-table="sort search stack"><thead><tr><th>Name</th><th ag-filter="team">Team</th><th>Latency</th></tr></thead>
+  <table ag-table="sort search"><thead><tr><th>Name</th><th ag-filter="team">Team</th><th>Latency</th></tr></thead>
   <tbody><tr><td>a</td><td>X</td><td>1,240 ± 30 ms</td></tr><tr id="row-b"><td>b</td><td>Y</td><td>980 ± 20 ms</td></tr></tbody></table>
   <div class="one" ag-tabs="topic" aria-label="Topics"><section id="first-topic"><h2>First topic</h2><p>One</p></section>
   <section id="second-topic"><h2>Second topic</h2><p>Two</p></section><section id="last-topic"><h2>Last topic</h2><p id="claim">Zebra</p></section></div>
@@ -284,15 +283,27 @@ test('links reopen what was closed or filtered out since', async () => {
   }
 });
 
-test('page button styles leave the sort headers alone, and error margins sort', async () => {
-  const { page } = await open(topics);
-  const button = page.getByRole('button', { name: 'Latency' });
-  const style = await button.evaluate((el) => {
-    const { paddingTop, borderTopWidth, minHeight } = getComputedStyle(el);
-    return [paddingTop, borderTopWidth, parseFloat(minHeight) || 0];
+test('the library adds no look of its own', async () => {
+  const { page } = await open(wrap(`${TOPICS.replace(/<style>.*?<\/style>/, '')}
+    <div id="plain"><button>Plain</button><input type="search"><select></select></div>`));
+  const different = await page.evaluate(() => {
+    // Sizes depend on the text, and an unavailable tab or step may differ only in its attributes.
+    const look = (el) => Object.fromEntries([...getComputedStyle(el)]
+      .filter((name) => /color|border|background|padding|margin|font|shadow|outline|opacity|cursor|^display$/.test(name))
+      .map((name) => [name, getComputedStyle(el).getPropertyValue(name)]));
+    const sample = (el) => document.querySelector(`#plain ${el.localName}`) ?? document.querySelector('#plain');
+    return [...document.querySelectorAll('[aglaea-ui], [aglaea-ui] :is(button, input, select)')].flatMap((el) => {
+      const [own, plain] = [look(el), look(sample(el))];
+      return Object.keys(own).filter((name) => own[name] !== plain[name]).map((name) => `${el.outerHTML.slice(0, 60)} ${name}`);
+    });
   });
-  assert.deepEqual(style, ['0px', '0px', 0]);
-  await button.click();
+  assert.deepEqual(different, []);
+});
+
+test('values with an error margin sort by the main number', async () => {
+  const { page } = await open(topics);
+  await page.getByRole('button', { name: 'Latency' }).click();
+  assert.equal(await page.getByRole('columnheader', { name: 'Latency' }).getAttribute('aria-sort'), 'ascending');
   assert.deepEqual(await page.locator('tbody td:first-child').allTextContents(), ['b', 'a']);
 });
 
@@ -311,22 +322,22 @@ test('the open tab scrolls into view in a single row', async () => {
   assert.equal(inside, true);
 });
 
-test('stacked rows show every column on a phone', async () => {
-  const { page } = await open(topics, { viewport: { width: 320, height: 700 } });
-  const cell = page.locator('#row-b td').nth(2);
-  const [box, label] = [await cell.boundingBox(), await cell.evaluate((el) => getComputedStyle(el, '::before').content)];
-  assert.ok(box.x >= 0 && box.x + box.width <= 320);
-  assert.equal(label, '"Latency"');
-  assert.equal(await page.getByRole('row').count(), 3);
-  assert.equal(await page.getByRole('button', { name: 'Latency' }).isVisible(), true);
+test('the decision report fits wide, medium and phone screens', async () => {
+  const { page, logs } = await open(inline(decision, library));
+  for (const width of [1280, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const past = await page.evaluate(() => [...document.querySelectorAll('main *')]
+      .filter((el) => el.checkVisibility() && !el.closest('pre') && el.getBoundingClientRect().right > innerWidth + 1)
+      .map((el) => el.outerHTML.slice(0, 80)));
+    assert.deepEqual(past, [], `${width}px`);
+  }
+  assert.deepEqual(logs, []);
 });
 
-test('tab headings do not repeat on screen but print, and copy buttons do not print', async () => {
+test('repeated tab headings are marked, and printing shows every tab without the controls', async () => {
   const { page } = await open(topics);
-  const height = () => page.locator('#first-topic h2').evaluate((el) => el.getBoundingClientRect().height);
-  assert.equal(await height(), 1);
+  assert.deepEqual(await page.locator('[aglaea-title]').evaluateAll((all) => all.map((el) => el.textContent)), ['First topic', 'Second topic', 'Last topic']);
   await page.emulateMedia({ media: 'print' });
-  assert.ok(await height() > 10);
   assert.equal(await page.locator('#claim').isVisible(), true);
   assert.equal(await page.getByRole('button', { name: 'Copy' }).count(), 0);
 });
@@ -346,71 +357,4 @@ test('a page that restyles [hidden] still prints every tab', async () => {
   assert.equal(await page.locator('#claim').isVisible(), false);
   await page.emulateMedia({ media: 'print' });
   assert.equal(await page.locator('#claim').isVisible(), true);
-});
-
-const styled = (body, style = '') =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T</title><style>${look}</style><style>${style}</style><script>${library}</script></head><body>${body}</body></html>`;
-
-test('every mix of looks fits wide, medium and phone screens', async () => {
-  const words = ['serif', 'compact', 'cover', 'inline'];
-  const mixes = Array.from({ length: 16 }, (_, i) => words.filter((_, bit) => (i >> bit) & 1).join(' '));
-  const tabs = `<div ag-tabs="topic" aria-label="Topics">${['One', 'Two', 'Three', 'Four', 'Five', 'Six']
-    .map((name) => `<section id="${name}"><h2>${name} longer title</h2><p>Text</p></section>`).join('')}</div>`;
-  const html = inline(decision, library, look).replace('</main>', `${tabs}</main>`);
-  const { page, logs } = await open(html);
-  const wide = [];
-  for (const width of [1280, 820, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const mix of mixes) {
-      const extra = await page.evaluate((value) => {
-        const report = document.querySelector('[ag-look]');
-        report.setAttribute('ag-look', value);
-        // Code blocks and tab lists scroll on their own.
-        const past = [...report.querySelectorAll('*')].filter(
-          (el) => el.checkVisibility() && !el.closest('pre, [role=tablist]') && el.getBoundingClientRect().right > innerWidth + 1,
-        );
-        return document.documentElement.scrollWidth > innerWidth ? ['page'] : past.map((el) => el.outerHTML.slice(0, 80));
-      }, mix);
-      if (extra.length) wide.push([width, mix, extra[0]]);
-    }
-  }
-  assert.deepEqual(wide, []);
-  assert.deepEqual(logs, []);
-});
-
-test('each look changes one thing, and the page can override it', async () => {
-  const body = (value) => `<main ag-look="${value}"><header><h1>Title</h1></header>
-    <section><h2>Part</h2><p>Text</p><aside>Note</aside></section></main>`;
-  const measure = async (value, style) => {
-    const { page } = await open(styled(body(value), style), { viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
-    return page.evaluate(() => {
-      const css = (selector) => getComputedStyle(document.querySelector(selector));
-      const left = (selector) => document.querySelector(selector).getBoundingClientRect().left;
-      return {
-        serif: /serif TC/i.test(css('main').fontFamily),
-        size: css('main').fontSize,
-        cover: css('header').backgroundColor,
-        beside: left('aside') > left('p') + 100,
-      };
-    });
-  };
-  const plain = { serif: false, size: '17px', cover: 'rgba(0, 0, 0, 0)', beside: true };
-  assert.deepEqual(await measure(''), plain);
-  assert.deepEqual(await measure('serif'), { ...plain, serif: true });
-  assert.deepEqual(await measure('compact'), { ...plain, size: '15px' });
-  assert.deepEqual(await measure('cover'), { ...plain, cover: 'rgb(23, 70, 209)' });
-  assert.deepEqual(await measure('inline'), { ...plain, beside: false });
-  const own = ':root { --ag-accent: rgb(1, 2, 3); --ag-size: 20px } aside { grid-column: 1 }';
-  assert.deepEqual(await measure('compact cover', own), { ...plain, size: '20px', cover: 'rgb(1, 2, 3)', beside: false });
-});
-
-test('the stylesheet leaves pages without ag-look alone', async () => {
-  const { page } = await open(styled('<main><h1>Title</h1><p>Text</p><button>Go</button></main>'));
-  const read = () => page.evaluate(() => ['body', 'h1', 'p', 'button'].map((name) => {
-    const { margin, font, color, backgroundColor, padding } = getComputedStyle(document.querySelector(name));
-    return { margin, font, color, backgroundColor, padding };
-  }));
-  const withSheet = await read();
-  await page.evaluate(() => document.querySelectorAll('style').forEach((el) => el.remove()));
-  assert.deepEqual(withSheet, await read());
 });

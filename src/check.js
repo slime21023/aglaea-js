@@ -4,8 +4,7 @@ import { evaluate, isName, parseAssignments, parseAttributes, parseExpression } 
 import { formatValue, parseFormat, plain } from './format.js';
 import { createState } from './state.js';
 
-const KNOWN = ['var', 'type', 'let', 'text', 'format', 'show', 'attr', 'set', 'copy', 'tabs', 'steps', 'table', 'filter', 'value', 'look'];
-const LOOKS = ['serif', 'compact', 'cover', 'inline'];
+const KNOWN = ['var', 'type', 'let', 'text', 'format', 'show', 'attr', 'set', 'copy', 'tabs', 'steps', 'table', 'filter', 'value'];
 const RECIPES = {
   note: 'Use <button popovertarget="id"> with an element that has popover and that id',
   quiz: 'Use radio buttons with ag-var, ag-show for the result and <details> for the answer',
@@ -180,30 +179,11 @@ export function check(html) {
     }
   }
 
-  const uses = elements.some((el) => KNOWN.some((name) => name !== 'look' && own(el, name)));
+  const uses = elements.some((el) => KNOWN.some((name) => own(el, name)));
   const loaded = elements.some(
     (el) => el.tagName === 'script' && (/aglaea/i.test(attr(el, 'src') ?? '') || textOf(el).includes('aglaea-js')),
   );
   if (uses && !loaded) add('error', null, '', 'The page does not load AglaeaJS', 'Add the contents of aglaea.min.js in a <script>, or load it with src');
-
-  const styled = elements.some(
-    (el) =>
-      (el.tagName === 'link' && /aglaea[^/]*\.css/i.test(attr(el, 'href') ?? '')) ||
-      (el.tagName === 'style' && textOf(el).includes('aglaea-js')),
-  );
-  let look;
-  each('look', (el, source, attribute) => {
-    if (look) throw new Error('Only one element on the page can have this attribute');
-    look = el;
-    for (const word of source.trim().split(/\s+/).filter(Boolean)) {
-      if (LOOKS.includes(word)) continue;
-      const near = closestName(word, LOOKS);
-      add('error', el, attribute, `${attribute} has no option "${word}"`, near ? `Did you mean "${near}"?` : `Options: ${LOOKS.join(', ')}. Leave it empty for the default look`);
-    }
-    if (!styled) {
-      add('error', el, attribute, `${attribute} needs the AglaeaJS stylesheet`, 'Add <link rel="stylesheet" href="aglaea.min.css"> before your own <style>');
-    }
-  });
 
   const ids = new Map();
   for (const el of elements) {
@@ -322,7 +302,7 @@ export function check(html) {
       }
     });
     if (!options.length && !headers.some((header) => own(header, 'filter'))) {
-      add('warning', el, attribute, `${attribute} is empty, so it does nothing`, 'Use "sort", "search" or "stack", or add ag-filter to a <th>');
+      add('warning', el, attribute, `${attribute} is empty, so it does nothing`, 'Use "sort" or "search", or add ag-filter to a <th>');
     }
   });
 

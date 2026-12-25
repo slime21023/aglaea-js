@@ -21,7 +21,7 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
   const field = (text, control) => {
     const label = make('label', `${text} `);
     label.append(control);
-    bar.append(label);
+    bar.append(label, ' ');
     return control;
   };
 
@@ -91,20 +91,6 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
         return order * direction || a.i - b.i;
       })
       .map(({ row }) => row);
-  }
-
-  if (options.includes('stack')) {
-    // Changing display removes the table roles in some browsers, so state them.
-    const roles = [[[table], 'table'], [[table.tHead, body], 'rowgroup'], [[heads[0], ...rows], 'row'], [headers, 'columnheader']];
-    for (const [elements, role] of roles) for (const el of elements) el.setAttribute('role', role);
-    const titles = headers.map((header) => squash(header.textContent));
-    for (const row of rows) {
-      [...row.cells].forEach((cell, i) => {
-        cell.setAttribute('role', cell.tagName === 'TH' ? 'rowheader' : 'cell');
-        cell.setAttribute('aglaea-label', titles[i] ?? '');
-      });
-    }
-    table.setAttribute('aglaea-stack', '');
   }
 
   // A link to a row that is filtered out clears the search and the filters.

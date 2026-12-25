@@ -1,26 +1,17 @@
 import { parse } from 'parse5';
 
-/** Replaces the tags that load AglaeaJS and its stylesheet with their contents. */
-export function inline(html, library, look) {
-  const scripts = [];
-  const links = [];
+/** Replaces the <script src="...aglaea..."> tag with the library itself. */
+export function inline(html, library) {
+  const found = [];
   const visit = (node) => {
-    const attr = (name) => node.attrs?.find((a) => a.name === name)?.value ?? '';
-    if (node.tagName === 'script' && /aglaea[^/]*\.js([?#].*)?$/i.test(attr('src'))) scripts.push(node);
-    if (node.tagName === 'link' && /aglaea[^/]*\.css([?#].*)?$/i.test(attr('href'))) links.push(node);
+    const src = node.tagName === 'script' && node.attrs.find(({ name }) => name === 'src')?.value;
+    if (src && /aglaea[^/]*\.js([?#].*)?$/i.test(src)) found.push(node.sourceCodeLocation);
     for (const child of node.childNodes ?? []) visit(child);
   };
   visit(parse(html, { sourceCodeLocationInfo: true }));
-  if (scripts.length > 1) throw new Error('The page loads AglaeaJS more than once');
-  if (links.length > 1) throw new Error('The page loads the AglaeaJS stylesheet more than once');
-  if (!scripts.length && !links.length) throw new Error('No <script src="aglaea.min.js"> found to replace');
-
-  const parts = [
-    ...scripts.map((node) => [node.sourceCodeLocation, `<script>${library.trim()}</script>`]),
-    ...links.map((node) => [node.sourceCodeLocation, `<style>${look.trim()}</style>`]),
-  ];
-  // From the end, so earlier positions stay valid.
-  return parts
-    .sort(([a], [b]) => b.startOffset - a.startOffset)
-    .reduce((text, [place, code]) => text.slice(0, place.startOffset) + code + text.slice(place.endOffset), html);
+  if (found.length !== 1) {
+    throw new Error(found.length ? 'The page loads AglaeaJS more than once' : 'No <script src="aglaea.min.js"> found to replace');
+  }
+  const [{ startOffset, endOffset }] = found;
+  return `${html.slice(0, startOffset)}<script>${library.trim()}</script>${html.slice(endOffset)}`;
 }

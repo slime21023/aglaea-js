@@ -1,63 +1,18 @@
-/* :where() keeps specificity at zero, so the page's own styles always win. */
+/*
+ * Only what the behaviour needs: hiding, printing and showing mistakes.
+ * How a report looks belongs to the page, so no colours, borders, fonts or spacing for its content or controls.
+ */
 [ag-show][hidden],
 [data-ag-show][hidden],
 [aglaea-filtered] {
   display: none !important;
 }
 
-:where([aglaea-ui]) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5em;
-  align-items: center;
-  margin-block: 0.75em;
-}
-:where([aglaea-ui] button) {
-  font: inherit;
-  padding: 0.25em 0.75em;
-  color: inherit;
-  background: none;
-  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-  border-radius: var(--ag-radius, 6px);
-  cursor: pointer;
-}
-:where([aglaea-ui] button[aria-selected='true']) {
-  border-color: var(--ag-accent, #2563eb);
-  box-shadow: inset 0 -2px var(--ag-accent, #2563eb);
-}
-:where([aglaea-ui] button[aria-disabled='true']) {
-  opacity: 0.45;
-  cursor: default;
-}
-:where([aglaea-ui] :is(input, select)) {
-  font: inherit;
-}
-/* Not in :where(), because a page's own button styles would break the header row. */
-th > button[aglaea-sort] {
-  all: unset;
-  cursor: pointer;
-}
-th > button[aglaea-sort]:focus-visible {
-  outline: 2px solid;
-  outline-offset: 2px;
-}
-:where(th > button[aglaea-sort])::after {
-  content: ' ↕';
-  opacity: 0.4;
-}
-:where(th[aria-sort='ascending'] > button[aglaea-sort])::after {
-  content: ' ↑';
-  opacity: 1;
-}
-:where(th[aria-sort='descending'] > button[aglaea-sort])::after {
-  content: ' ↓';
-  opacity: 1;
-}
-
 @media screen {
   [aglaea-off]:not([hidden='until-found']) {
     display: none !important;
   }
+  /* A closed panel that page search can find still has a box, so it must take no room. */
   [aglaea-off] {
     height: 0 !important;
     min-height: 0 !important;
@@ -65,14 +20,7 @@ th > button[aglaea-sort]:focus-visible {
     padding-block: 0 !important;
     border-block: 0 !important;
   }
-  [aglaea-title] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+  /* Only appears when the page has a mistake. */
   [aglaea-error] {
     outline: 2px dashed #c00;
     outline-offset: 2px;
@@ -81,40 +29,6 @@ th > button[aglaea-sort]:focus-visible {
     content: ' ⚠ ' attr(aglaea-error);
     color: #c00;
     font: 12px/1.4 monospace;
-  }
-}
-
-@media screen and (max-width: 600px) {
-  [aglaea-stack],
-  [aglaea-stack] :is(thead, tbody, tr, th, td) {
-    display: block;
-  }
-  [aglaea-stack] thead tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25em 1em;
-  }
-  /* Each value already carries its column name, so the header row only matters for sorting. */
-  [aglaea-stack] thead:not(:has(button)) {
-    display: none;
-  }
-  [aglaea-stack] tbody tr {
-    padding-block: 0.6em;
-    border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-  }
-  [aglaea-stack] [aglaea-label] {
-    display: flow-root;
-    padding: 0.15em 0 0.15em 8em;
-    border: 0;
-    text-align: start;
-  }
-  [aglaea-stack] [aglaea-label]::before {
-    content: attr(aglaea-label);
-    float: left;
-    width: 7.5em;
-    margin-left: -8em;
-    font-weight: 400;
-    opacity: 0.7;
   }
 }
 
@@ -128,13 +42,9 @@ th > button[aglaea-sort]:focus-visible {
   [aglaea-off] {
     content-visibility: visible !important;
   }
-  th > button[aglaea-sort]::after {
-    content: none;
-  }
   [popover] {
     display: block !important;
     position: static !important;
-    margin: 0.5em 0 !important;
   }
   details::details-content {
     display: block !important;
