@@ -8,6 +8,7 @@ import { check } from '../../src/check.js';
 const review = readFileSync(new URL('../../examples/review-report.html', import.meta.url), 'utf8');
 const library = readFileSync(new URL('../../dist/aglaea.min.js', import.meta.url), 'utf8');
 const decision = readFileSync(new URL('../../examples/decision-report.html', import.meta.url), 'utf8');
+const research = readFileSync(new URL('../../examples/research-report.html', import.meta.url), 'utf8');
 const example = readFileSync(new URL('../../examples/cost-report.html', import.meta.url), 'utf8');
 // No eval, no network and no inline styles added by script.
 const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">`;
@@ -322,15 +323,31 @@ test('the open tab scrolls into view in a single row', async () => {
   assert.equal(inside, true);
 });
 
-test('the decision report fits wide, medium and phone screens', async () => {
-  const { page, logs } = await open(inline(decision, library));
-  for (const width of [1280, 820, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    const past = await page.evaluate(() => [...document.querySelectorAll('main *')]
-      .filter((el) => el.checkVisibility() && !el.closest('pre') && el.getBoundingClientRect().right > innerWidth + 1)
-      .map((el) => el.outerHTML.slice(0, 80)));
-    assert.deepEqual(past, [], `${width}px`);
-  }
+for (const [name, html] of Object.entries({ decision, research })) {
+  test(`the ${name} report fits wide, medium and phone screens`, async () => {
+    const { page, logs } = await open(inline(html, library));
+    for (const width of [1280, 820, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const past = await page.evaluate(() => [...document.querySelectorAll('main *')]
+        // Code blocks and tab lists scroll on their own.
+        .filter((el) => el.checkVisibility() && !el.closest('pre, [role=tablist]') && el.getBoundingClientRect().right > innerWidth + 1)
+        .map((el) => el.outerHTML.slice(0, 80)));
+      assert.deepEqual(past, [], `${width}px`);
+    }
+    assert.deepEqual(logs, []);
+  });
+}
+
+test('the research report leads from each claim to its evidence and back', async () => {
+  const { page, logs } = await open(inline(research, library));
+  await page.getByRole('link', { name: '快取能加快訂單查詢' }).click();
+  await shows(page, '#claim-order-cache', true);
+  await page.locator('#claim-order-cache a').click();
+  await shows(page, '#fig-cache', true);
+  await page.getByRole('link', { name: '回到主張' }).click();
+  assert.equal(new URL(page.url()).hash, '#claim-export-cache');
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await page.locator('[ag-claim]:visible').count(), 4);
   assert.deepEqual(logs, []);
 });
 

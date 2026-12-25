@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { check } from '../../src/check.js';
 import { asNumbers } from '../../src/cells.js';
+import { claims } from '../../src/claims.js';
 
 const page = (body) => `<!doctype html><html lang="en"><title>T</title><script src="aglaea.min.js"></script>\n${body}`;
 const USERS = '<input type="range" ag-var="users" min="100" max="10000" value="1000">';
@@ -14,7 +15,7 @@ const only = (body, pattern) => {
 };
 
 test('accepts the example reports', () => {
-  for (const name of ['cost-report', 'review-report', 'decision-report']) {
+  for (const name of ['cost-report', 'review-report', 'decision-report', 'research-report']) {
     assert.deepEqual(check(readFileSync(new URL(`../../examples/${name}.html`, import.meta.url), 'utf8')), [], name);
   }
 });
@@ -137,4 +138,46 @@ test('accepts every example in the agent guide', () => {
   assert.deepEqual(check(full), []);
   assert.ok(recipes.length >= 4);
   for (const recipe of recipes) assert.deepEqual(messages(recipe), [], recipe);
+});
+
+const FIGURE = '<figure id="f"><table><tr><td>840 ± 35 ms</td></tr></table><figcaption>Down to 840 ms, n = 5, ± is the standard deviation.</figcaption></figure>';
+const claim = (status, body, id = 'c') => `<section ag-claim="${status}" id="${id}"><h2>Faster</h2>${body}</section>`;
+
+test('checks that claims lead to evidence', () => {
+  const link = '<a href="#f">Table 1</a>';
+  assert.deepEqual(messages(claim('supported', link) + FIGURE), []);
+  assert.deepEqual(messages(claim('refuted', FIGURE)), []);
+  assert.deepEqual(messages(claim('supported', '<a href="https://example.com/study">Study</a>')), []);
+  assert.deepEqual(messages(claim('open', 'No data yet')), []);
+  only(claim('supported', 'Trust me'), /does not lead to any evidence .*use "open"/);
+  only(claim('refuted', '<a href="#c">Itself</a>'), /does not lead to any evidence/);
+  only(claim('supported', '<a href="#other">Other claim</a>') + claim('open', '', 'other'), /does not lead to any evidence/);
+  only(claim('suported', link) + FIGURE, /cannot be "suported" .*"supported"/);
+  only(claim('likely', link) + FIGURE, /Use one of: supported, refuted, open/);
+  only(`<p ag-claim="open">Unknown</p>`, /has no id/);
+  // The mark alone needs no script.
+  assert.deepEqual(check(`<!doctype html><html lang="en"><title>T</title>${claim('open', '')}`), []);
+});
+
+test('checks the captions of evidence, once each', () => {
+  const link = '<a href="#f">Table 1</a>';
+  const two = claim('supported', link) + claim('refuted', link, 'd');
+  only(two + FIGURE.replace(/<figcaption>.*<\/figcaption>/, ''), /evidence has no caption/);
+  only(two + FIGURE.replace(', ± is the standard deviation', ''), /does not say what ± means/);
+  only(claim('supported', link) + '<table id="f"><tr><td>1</td></tr></table>', /evidence has no caption/);
+  assert.deepEqual(messages(claim('supported', link) + '<table id="f"><caption>One, n = 3</caption><tr><td>1</td></tr></table>'), []);
+  assert.deepEqual(messages(claim('supported', link) + FIGURE.replace(' id="f"', '').replace('<table', '<table id="f"')), []);
+  // Figures that no claim uses are left alone.
+  assert.deepEqual(messages('<figure><table><tr><td>1</td></tr></table></figure>'), []);
+});
+
+test('lists claims next to their evidence', () => {
+  const html = page(claim('supported', '<p>840 ms. <a href="#f">Table 1</a>, <a href="https://example.com/s">study</a>, <a href="#f">again</a></p>') + '\n' + FIGURE + claim('open', '', 'd'));
+  assert.deepEqual(claims(html), [
+    {
+      line: 2, status: 'supported', text: 'Faster 840 ms. Table 1, study, again',
+      evidence: [{ line: 3, id: 'f', text: 'Down to 840 ms, n = 5, ± is the standard deviation.', rows: ['840 ± 35 ms'] }, { url: 'https://example.com/s' }],
+    },
+    { line: 3, status: 'open', text: 'Faster', evidence: [] },
+  ]);
 });

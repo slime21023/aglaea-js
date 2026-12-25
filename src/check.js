@@ -1,34 +1,17 @@
 import { parse } from 'parse5';
 import { asNumbers, isBlank, squash, tableOptions } from './cells.js';
+import { captionOf, CLAIMS, evidenceOf, hrefId } from './claims.js';
+import { attr, children, closest, elementsIn, own, textOf, walk } from './dom.js';
 import { evaluate, isName, parseAssignments, parseAttributes, parseExpression } from './expr.js';
 import { formatValue, parseFormat, plain } from './format.js';
 import { createState } from './state.js';
 
-const KNOWN = ['var', 'type', 'let', 'text', 'format', 'show', 'attr', 'set', 'copy', 'tabs', 'steps', 'table', 'filter', 'value'];
+const KNOWN = ['var', 'type', 'let', 'text', 'format', 'show', 'attr', 'set', 'copy', 'tabs', 'steps', 'table', 'filter', 'value', 'claim'];
 const RECIPES = {
   note: 'Use <button popovertarget="id"> with an element that has popover and that id',
   quiz: 'Use radio buttons with ag-var, ag-show for the result and <details> for the answer',
 };
 const NO_VALUE = /^(file|password|submit|reset|button|image)$/;
-
-const children = (node) => node.childNodes ?? [];
-const elementsIn = (node) => children(node).filter((child) => child.tagName);
-const textOf = (node) => (node.nodeName === '#text' ? node.value : children(node).map(textOf).join(''));
-
-function* walk(node) {
-  for (const child of children(node)) {
-    if (child.tagName) yield child;
-    yield* walk(child);
-  }
-}
-
-const attr = (el, name) => el.attrs.find((a) => a.name === name)?.value;
-const closest = (el, test) => {
-  for (let node = el; node?.tagName; node = node.parentNode) if (test(node)) return node;
-};
-
-/** Finds an ag-* attribute in its short or data- form. */
-const own = (el, name) => el.attrs.find((a) => a.name === `ag-${name}` || a.name === `data-ag-${name}`);
 
 function distance(a, b) {
   let row = [...b].map((_, i) => i + 1);
@@ -179,7 +162,7 @@ export function check(html) {
     }
   }
 
-  const uses = elements.some((el) => KNOWN.some((name) => own(el, name)));
+  const uses = elements.some((el) => KNOWN.some((name) => name !== 'claim' && own(el, name)));
   const loaded = elements.some(
     (el) => el.tagName === 'script' && (/aglaea/i.test(attr(el, 'src') ?? '') || textOf(el).includes('aglaea-js')),
   );
@@ -194,19 +177,40 @@ export function check(html) {
   }
 
   for (const el of elements) {
-    const href = el.tagName === 'a' ? attr(el, 'href')?.trim() : undefined;
-    if (!/^#./.test(href ?? '') || href.startsWith('#:~:')) continue;
-    let id = href.slice(1);
-    try {
-      id = decodeURIComponent(id);
-    } catch {
-      // Keep the raw text when it is not valid encoding.
-    }
+    const id = hrefId(el);
+    if (id === undefined) continue;
     if (!ids.has(id) && id.toLowerCase() !== 'top') {
       const near = closestName(id, ids.keys());
       add('error', el, 'href', `This link goes to "#${id}", but no element has that id`, near ? `Did you mean "#${near}"?` : `Add id="${id}" to the element it should open`);
     }
   }
+
+  // ag-claim adds no behaviour. It marks a claim so that its evidence can be checked.
+  const explained = new Set();
+  each('claim', (el, source, attribute) => {
+    const status = source.trim();
+    if (!CLAIMS.includes(status)) {
+      const near = closestName(status, CLAIMS);
+      add('error', el, attribute, `${attribute} cannot be "${status}"`, near ? `Did you mean "${near}"?` : `Use one of: ${CLAIMS.join(', ')}`);
+      return;
+    }
+    if (!attr(el, 'id')) add('warning', el, attribute, 'This claim has no id, so its evidence cannot link back to it', 'Add an id');
+    const evidence = evidenceOf(el, ids);
+    if (!evidence.length && status !== 'open') {
+      add('warning', el, attribute, `This claim is "${status}" but does not lead to any evidence`, 'Link to the id of a figure, table or section, or to a source. If there is no evidence yet, use "open"');
+    }
+    for (const { target } of evidence) {
+      if (!target || explained.has(target)) continue;
+      explained.add(target);
+      const caption = captionOf(target);
+      if (caption === undefined) continue;
+      if (!caption) {
+        add('warning', target, '', 'This evidence has no caption', 'Add <figcaption> or <caption> with the finding, whether it was measured or estimated, and the sample size');
+      } else if (/±|\+\/-/.test(textOf(target)) && !/±|\+\/-/.test(caption)) {
+        add('warning', target, '', 'The caption does not say what ± means', 'Say in the caption whether ± is a standard deviation, a standard error or a confidence interval');
+      }
+    }
+  });
 
   const radios = new Map();
   each('var', (el, raw, attribute) => {
