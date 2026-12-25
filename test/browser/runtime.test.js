@@ -258,7 +258,12 @@ const shows = (page, selector, visible) =>
 
 test('links reopen what was closed or filtered out since', async () => {
   const { page } = await open(topics);
+  // The browser may open the tab itself before hashchange, so let the whole navigation finish first.
+  await page.evaluate(() => {
+    window.navigated = new Promise((done) => addEventListener('hashchange', () => done(true), { once: true }));
+  });
   await page.locator('#to-claim').click();
+  await page.evaluate(() => window.navigated);
   await shows(page, '#claim', true);
   await page.evaluate(() => Aglaea.set('topic', 'first-topic'));
   await shows(page, '#claim', false);
