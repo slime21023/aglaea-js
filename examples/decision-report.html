@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>API 效能檢視：決策報告</title>
+  <link rel="stylesheet" href="../dist/aglaea.min.css">
+  <script src="../dist/aglaea.min.js"></script>
+</head>
+<body>
+<main ag-look ag-let="avg = 620 - 575 * hit / 100; answered = (d1 == '' ? 0 : 1) + (d2 == '' ? 0 : 1) + (d3 == '' ? 0 : 1)">
+  <header>
+    <h1>先替匯出加索引，本週就能見效</h1>
+    <p class="lead">八個端點有三個回應超過 1 秒，匯出最慢。建議三項都做，合計五個工作天，先做半天就能完成的索引。</p>
+    <p class="meta">API 效能檢視，範例資料，統計期間 2026-12-14 至 2026-12-20</p>
+  </header>
+
+  <section id="decide">
+    <h2>需要你決定三件事</h2>
+    <table ag-table="stack">
+      <thead><tr><th>做法</th><th>解決什麼</th><th>工時</th><th>風險</th><th>決定</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">匯出加索引</th><td>匯出不再掃描整張表</td><td>半天</td><td>低，寫入略慢</td><td><label><input type="radio" name="d1" ag-var="d1" value="採納" aria-label="匯出加索引：採納"> 採納</label><label><input type="radio" name="d1" ag-var="d1" value="略過" aria-label="匯出加索引：略過"> 略過</label></td></tr>
+        <tr><th scope="row">訂單查詢加快取</th><td>減少重複的資料庫查詢</td><td>兩天</td><td>中，要處理失效</td><td><label><input type="radio" name="d2" ag-var="d2" value="採納" aria-label="訂單查詢加快取：採納"> 採納</label><label><input type="radio" name="d2" ag-var="d2" value="略過" aria-label="訂單查詢加快取：略過"> 略過</label></td></tr>
+        <tr><th scope="row">匯出改為背景工作</th><td>使用者不必等匯出完成</td><td>兩天半</td><td>中，操作方式改變</td><td><label><input type="radio" name="d3" ag-var="d3" value="採納" aria-label="匯出改為背景工作：採納"> 採納</label><label><input type="radio" name="d3" ag-var="d3" value="略過" aria-label="匯出改為背景工作：略過"> 略過</label></td></tr>
+      </tbody>
+    </table>
+    <p><button class="primary" ag-copy="d1 d2 d3">複製決定給 agent</button> <span>已決定 <b ag-text="answered">0</b> / 3 項</span></p>
+  </section>
+
+  <section id="why">
+    <h2>問題集中在訂單與報表</h2>
+    <p>目標是 <button popovertarget="p95">P95</button> 不超過 1,000 ms。三個超標的端點中，有兩個屬於訂單團隊。</p>
+    <aside><b>為什麼不先做快取？</b>匯出每天只有 1,900 次，條件也很少相同，快取幫助不大。</aside>
+    <table ag-table="sort">
+      <thead><tr><th>端點</th><th>團隊</th><th class="num">P95 延遲</th><th class="num">錯誤率</th></tr></thead>
+      <tbody>
+        <tr><td><code>/orders/export</code></td><td>訂單</td><td class="num"><b class="bad">9,300 ms</b></td><td class="num">2.4%</td></tr>
+        <tr><td><code>/reports</code></td><td>報表</td><td class="num"><b class="bad">2,700 ms</b></td><td class="num">1.1%</td></tr>
+        <tr><td><code>/orders</code></td><td>訂單</td><td class="num"><b class="bad">1,240 ms</b></td><td class="num">0.8%</td></tr>
+        <tr><td><code>/search</code></td><td>搜尋</td><td class="num">860 ms</td><td class="num">0.2%</td></tr>
+        <tr><td><code>/webhooks</code></td><td>整合</td><td class="num">410 ms</td><td class="num">0.6%</td></tr>
+        <tr><td><code>/users/me</code></td><td>帳號</td><td class="num">180 ms</td><td class="num">0.1%</td></tr>
+      </tbody>
+    </table>
+    <p class="meta">紅字表示超過目標。另有兩個端點低於 150 ms，未列出。</p>
+    <div popover id="p95">P95：95% 的請求能在這個時間內完成。</div>
+  </section>
+
+  <section id="cache">
+    <h2>快取命中率要到 56%，訂單查詢才會達標</h2>
+    <label>快取命中率 <output><b ag-text="hit">60</b>%</output>
+      <input type="range" ag-var="hit" min="0" max="90" step="1" value="60"></label>
+    <svg viewBox="0 0 620 28" width="100%" height="28" preserveAspectRatio="none" role="img" aria-label="估算平均延遲與 300 ms 目標的比較">
+      <rect fill="var(--ag-line)" width="620" height="28" /><rect fill="var(--ag-accent)" width="275" height="28" ag-attr="width: avg" /><rect fill="var(--ag-ink)" x="299" width="2" height="28" />
+    </svg>
+    <aside><b>算法</b>未命中 620 ms、命中 45 ms，按命中率加權。實際結果會受流量尖峰影響。</aside>
+    <p>訂單查詢的平均延遲估計為 <b ag-text="avg" ag-format="number 0">275</b> ms，直線是 300 ms 目標。<b class="good" ag-show="avg <= 300">可以達標。</b><b class="bad" ag-show="avg > 300" hidden>還不能達標。</b></p>
+  </section>
+
+  <section id="reference">
+    <h2>參考資料</h2>
+    <details><summary>請求流程與各段耗時</summary>
+      <ol><li>閘道驗證身分，約 15 ms。</li><li>先查快取，命中時約 45 ms 就能回應。</li><li>沒有命中時查詢資料庫，平均約 560 ms，再寫回快取。</li></ol></details>
+    <details><summary>重現最慢的請求</summary>
+      <pre id="command"><code>curl -s -o /dev/null -w "%{time_total}\n" \
+  https://api.example.com/orders/export?from=2026-12-01</code></pre>
+      <button ag-copy="#command">複製指令</button></details>
+  </section>
+</main>
+</body>
+</html>

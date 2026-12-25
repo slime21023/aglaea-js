@@ -16,7 +16,7 @@
 - **沒有腳本也能讀：** 頁面本身就是普通 HTML。
 - **可事先檢查：** `aglaea-js check` 不開瀏覽器就能指出錯誤位置與修法。
 
-用法見 [給 agent 的使用說明](docs/agent-guide.md)，範例見 [成本評估](examples/cost-report.html) 與 [效能檢視](examples/review-report.html)（先執行 `npm run build`）。
+用法見 [給 agent 的使用說明](docs/agent-guide.md)，範例見 [決策報告](examples/decision-report.html)、[成本評估](examples/cost-report.html) 與 [效能檢視](examples/review-report.html)（先執行 `npm run build`）。
 
 ## 功能
 
@@ -24,12 +24,15 @@
 | --- | --- |
 | 變數與顯示 | `ag-var`、`ag-let`、`ag-text`、`ag-show`、`ag-attr`、`ag-set` |
 | 文件 | `ag-tabs`、`ag-steps`、`ag-table`、`ag-copy` |
+| 外觀 | `ag-look` |
+
+`ag-look` 需要另外載入 `aglaea.min.css`，提供簡潔的報告版面，以及 `serif`、`compact`、`cover`、`inline` 四個可任意搭配的選項。
 
 列印時會展開所有分頁、步驟、註解與 `<details>`，並隱藏複製按鈕。註解、自測與逐項審核不需要專用屬性，寫法範本在使用說明裡。
 
 ```sh
 aglaea-js check report.html    # 檢查
-aglaea-js inline report.html   # 把函式庫嵌進報告
+aglaea-js inline report.html   # 把函式庫和樣式檔嵌進報告
 ```
 
 目前尚未發佈到 npm。
@@ -38,7 +41,7 @@ aglaea-js inline report.html   # 把函式庫嵌進報告
 
 ```sh
 npm install
-npm run build         # 產生 dist/aglaea.min.js，壓縮後超過 10 KB 會失敗
+npm run build         # 產生 dist/，JS 壓縮後超過 10 KB 或 CSS 超過 4 KB 會失敗
 npm test              # 單元測試
 npm run test:browser  # 需先執行 npx playwright install；以 BROWSER=firefox 或 webkit 切換
 ```

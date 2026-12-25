@@ -94,6 +94,10 @@ th > button[aglaea-sort]:focus-visible {
     flex-wrap: wrap;
     gap: 0.25em 1em;
   }
+  /* Each value already carries its column name, so the header row only matters for sorting. */
+  [aglaea-stack] thead:not(:has(button)) {
+    display: none;
+  }
   [aglaea-stack] tbody tr {
     padding-block: 0.6em;
     border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);

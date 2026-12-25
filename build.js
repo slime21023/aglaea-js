@@ -2,9 +2,8 @@ import { build, transform } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const LIMIT = 10 * 1024;
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const outfile = 'dist/aglaea.min.js';
+const banner = `/*! aglaea-js ${version} | MIT */`;
 
 const minifiedCss = {
   name: 'minified-css',
@@ -18,7 +17,7 @@ const minifiedCss = {
 
 await build({
   entryPoints: ['src/index.js'],
-  outfile,
+  outfile: 'dist/aglaea.min.js',
   bundle: true,
   minify: true,
   format: 'iife',
@@ -26,12 +25,14 @@ await build({
   charset: 'ascii',
   plugins: [minifiedCss],
   define: { __VERSION__: JSON.stringify(version) },
-  banner: { js: `/*! aglaea-js ${version} | MIT */` },
+  banner: { js: banner },
 });
+await build({ entryPoints: ['src/look.css'], outfile: 'dist/aglaea.min.css', minify: true, banner: { css: banner } });
 
-const code = readFileSync(outfile, 'utf8');
-if (/<\/script/i.test(code)) throw new Error('The bundle cannot be inlined because it contains </script');
-
-const size = gzipSync(readFileSync(outfile), { level: 9 }).length;
-console.log(`${outfile}: ${size} bytes gzipped (limit ${LIMIT})`);
-if (size > LIMIT) process.exitCode = 1;
+for (const [file, tag, limit] of [['dist/aglaea.min.js', 'script', 10 * 1024], ['dist/aglaea.min.css', 'style', 4 * 1024]]) {
+  const code = readFileSync(file);
+  if (code.toString().toLowerCase().includes(`</${tag}`)) throw new Error(`${file} cannot be inlined because it contains </${tag}`);
+  const size = gzipSync(code, { level: 9 }).length;
+  console.log(`${file}: ${size} bytes gzipped (limit ${limit})`);
+  if (size > limit) process.exitCode = 1;
+}

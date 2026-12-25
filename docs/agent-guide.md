@@ -33,7 +33,7 @@
 </html>
 ```
 
-寫好並檢查後，用 `npx aglaea-js inline report.html` 把函式庫嵌進同一個檔案。
+寫好並檢查後，用 `npx aglaea-js inline report.html` 把函式庫和樣式檔嵌進同一個檔案。
 
 ## 屬性
 
@@ -139,9 +139,35 @@
 
 **並排比較：** 用 CSS grid，不需要 `ag-*`。
 
-## 調整外觀
+## 外觀
 
-函式庫產生的控制項可以用 CSS 選取：`[aglaea-ui="tabs"]`、`[aglaea-ui="steps"]`、`[aglaea-ui="table"]`，以及排序標題 `[aglaea-sort]`。強調色和圓角用 `--ag-accent`、`--ag-radius`。
+想要現成的報告版面時，載入樣式檔，並在 `main` 加上 `ag-look`。樣式檔放在自己的 `<style>` 前面，自己的樣式才會優先。
+
+```html
+<link rel="stylesheet" href="aglaea.min.css">
+<script src="aglaea.min.js"></script>
+...
+<main ag-look>
+  <header><h1>結論寫成標題</h1><p class="lead">一句摘要。</p><p class="meta">資料來源與日期</p></header>
+  <section><h2>一節一個重點</h2><p>內文</p><aside><b>旁註標題</b>補充說明</aside></section>
+</main>
+```
+
+`main` 的直接子元素用 `header`、`section`，或主題分頁的 `ag-tabs` 容器。預設就是簡潔版面，選項可以任意搭配，例如 `ag-look="serif compact"`：
+
+| 選項 | 作用 | 適合 |
+| --- | --- | --- |
+| `serif` | 改用宋體 | 正式文件 |
+| `compact` | 字和間距都縮小 | 內容多、要列印 |
+| `cover` | 開場改成滿版色塊 | 對外分享 |
+| `inline` | 旁註放在內文中，不放旁邊 | 沒有旁註，或旁註必讀 |
+
+- **可用的 class：** `lead` 摘要、`meta` 次要資訊、`num` 數字欄靠右（`th` 和 `td` 都要加）、`good` 與 `bad` 狀態顏色、`primary` 最主要的按鈕。顏色只是輔助，狀態要寫成文字。
+- **參照資訊：** 旁註用 `aside`，名詞用 popover，附錄用 `details`。
+- **換顏色與尺寸：** 在自己的 `<style>` 用 `:root { --ag-accent: #0b6b57; }` 改變數。可改 `--ag-accent`、`--ag-on-accent`（強調色上的文字）、`--ag-bg`、`--ag-ink`、`--ag-muted`、`--ag-line`、`--ag-panel`、`--ag-good`、`--ag-bad`、`--ag-font`、`--ag-size`、`--ag-gap`、`--ag-width`、`--ag-side`、`--ag-radius`。深淺色要不同時，用 `light-dark(淺色, 深色)`。
+- **SVG 圖表** 也能用這些變數，例如 `fill="var(--ag-accent)"`，深色模式會跟著變。
+
+函式庫產生的控制項可以用 CSS 選取：`[aglaea-ui="tabs"]`、`[aglaea-ui="steps"]`、`[aglaea-ui="table"]`，以及排序標題 `[aglaea-sort]`。沒有用 `ag-look` 時，`--ag-accent` 和 `--ag-radius` 也能改這些控制項。
 
 ## 完成後檢查
 
