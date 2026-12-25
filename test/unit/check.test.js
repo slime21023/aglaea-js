@@ -89,6 +89,8 @@ test('checks tabs and steps', () => {
   only(TABS.replace('id="b"', 'id="a"'), /"a" is used more than once/);
   only(`${STEPS}${TABS.replace('plan', 'step')}`, /declared twice/);
   only('<div ag-steps="s"><p>1</p></div>', /at least two/);
+  only(`${TABS}<a href="#b" ag-set="plan = 'b'">b</a>`, /Remove ag-set; a link to the id of a tab/);
+  only(`<input type="hidden" ag-var="plan" value="a">${TABS}`, /already declares it/);
 });
 
 test('checks tables', () => {

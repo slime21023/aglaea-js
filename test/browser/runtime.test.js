@@ -20,7 +20,9 @@ async function open(html, options) {
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const logs = [];
-  page.on('console', (m) => m.type() === 'error' && !/Content Security Policy/.test(m.text()) && logs.push(m.text()));
+  // The test policy also blocks the examples' own <style> and the favicon; only script and eval reports matter.
+  const expected = (text) => /Content.Security.Policy/.test(text) && !/eval|script-src/.test(text);
+  page.on('console', (m) => m.type() === 'error' && !expected(m.text()) && logs.push(m.text()));
   page.on('pageerror', (e) => logs.push(e.message));
   // Each browser grants clipboard access differently, so record what the page writes.
   await page.addInitScript(() => {

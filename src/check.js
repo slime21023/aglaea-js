@@ -218,7 +218,7 @@ export function check(html) {
   /** Declares a variable that belongs to the element itself, not to a form control. */
   const declare = (name, value) => {
     if (!isName(name)) throw new Error(`"${name}" is not a valid variable name`);
-    if (state.values.has(name)) throw new Error(`"${name}" is declared twice`);
+    if (state.values.has(name)) throw new Error(`"${name}" is declared twice. This attribute already declares it, so remove the other one`);
     state.declare(name, value);
   };
 
@@ -356,7 +356,12 @@ export function check(html) {
   });
 
   const needsButton = (el, attribute) => {
-    if (el.tagName !== 'button') add('error', el, attribute, `${attribute} only works on a <button>`, 'Use <button> so keyboards can reach it');
+    if (el.tagName === 'button') return;
+    const isPageLink = el.tagName === 'a' && attr(el, 'href')?.startsWith('#');
+    const fix = isPageLink
+      ? `Remove ${attribute}; a link to the id of a tab or step already opens it. For anything else use <button>`
+      : 'Use <button> so keyboards can reach it';
+    add('error', el, attribute, `${attribute} only works on a <button>`, fix);
   };
 
   each('set', (el, source, attribute) => {
