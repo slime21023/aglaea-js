@@ -344,7 +344,7 @@ test('the research report leads from each claim to its evidence and back', async
   await shows(page, '#claim-order-cache', true);
   await page.locator('#claim-order-cache a').click();
   await shows(page, '#fig-cache', true);
-  await page.getByRole('link', { name: '回到主張' }).click();
+  await page.locator('#fig-cache a').click();
   assert.equal(new URL(page.url()).hash, '#claim-export-cache');
   await page.emulateMedia({ media: 'print' });
   assert.equal(await page.locator('[ag-claim]:visible').count(), 4);
