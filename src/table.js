@@ -1,6 +1,6 @@
 import { asNumbers, isBlank, squash, tableOptions } from './cells.js';
 import { isName } from './expr.js';
-import { make } from './panels.js';
+import { make, openers } from './panels.js';
 
 const fold = (text) => squash(text).normalize('NFKC').toLowerCase();
 
@@ -17,7 +17,7 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
   const sortText = (row, column) => (row.cells[column] && attribute(row.cells[column], 'value')) ?? cellText(row, column);
   const lang = table.closest('[lang]')?.lang || undefined;
 
-  const bar = make('div', '', { 'aglaea-ui': '' });
+  const bar = make('div', '', { 'aglaea-ui': 'table' });
   const field = (text, control) => {
     const label = make('label', `${text} `);
     label.append(control);
@@ -91,6 +91,30 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
         return order * direction || a.i - b.i;
       })
       .map(({ row }) => row);
+  }
+
+  if (options.includes('stack')) {
+    // Changing display removes the table roles in some browsers, so state them.
+    const roles = [[[table], 'table'], [[table.tHead, body], 'rowgroup'], [[heads[0], ...rows], 'row'], [headers, 'columnheader']];
+    for (const [elements, role] of roles) for (const el of elements) el.setAttribute('role', role);
+    const titles = headers.map((header) => squash(header.textContent));
+    for (const row of rows) {
+      [...row.cells].forEach((cell, i) => {
+        cell.setAttribute('role', cell.tagName === 'TH' ? 'rowheader' : 'cell');
+        cell.setAttribute('aglaea-label', titles[i] ?? '');
+      });
+    }
+    table.setAttribute('aglaea-stack', '');
+  }
+
+  // A link to a row that is filtered out clears the search and the filters.
+  for (const row of rows) {
+    openers.set(row, () => {
+      if (!row.hasAttribute('aglaea-filtered')) return;
+      if (search) search.value = '';
+      for (const { name } of filters) set(name, '');
+      update();
+    });
   }
 
   if (search || filters.length) {

@@ -230,3 +230,118 @@ for (const javaScriptEnabled of [true, false]) {
     assert.equal(await page.locator('#cache-note').isVisible(), javaScriptEnabled);
   });
 }
+
+const TOPICS = `<style>button { padding: 20px; border: 5px solid; min-height: 80px } main { max-width: 300px } .one [role=tablist] { flex-wrap: nowrap; overflow-x: auto } [role=tab] { flex: none }</style>
+  <main><a id="to-row" href="#row-b">Row B</a> <a id="to-claim" href="#claim">Claim</a>
+  <table ag-table="sort search stack"><thead><tr><th>Name</th><th ag-filter="team">Team</th><th>Latency</th></tr></thead>
+  <tbody><tr><td>a</td><td>X</td><td>1,240 ± 30 ms</td></tr><tr id="row-b"><td>b</td><td>Y</td><td>980 ± 20 ms</td></tr></tbody></table>
+  <div class="one" ag-tabs="topic" aria-label="Topics"><section id="first-topic"><h2>First topic</h2><p>One</p></section>
+  <section id="second-topic"><h2>Second topic</h2><p>Two</p></section><section id="last-topic"><h2>Last topic</h2><p id="claim">Zebra</p></section></div>
+  <ol ag-steps="step"><li>1</li><li>2</li></ol><button ag-copy="topic">Copy</button></main>`;
+const topics = wrap(TOPICS).replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline'; style-src 'unsafe-inline'");
+
+test('an open tab stays in the address and survives a reload', async () => {
+  const { page, logs } = await open(topics);
+  const selected = () => page.getByRole('tab', { selected: true }).textContent();
+  await page.getByRole('tab', { name: 'Second topic' }).click();
+  assert.equal(new URL(page.url()).hash, '#second-topic');
+  await page.keyboard.press('End');
+  assert.equal(new URL(page.url()).hash, '#last-topic');
+  await page.reload();
+  assert.equal(await selected(), 'Last topic');
+  assert.deepEqual(logs, []);
+});
+
+// Playwright ignores content-visibility in WebKit, so ask the browser itself.
+const shows = (page, selector, visible) =>
+  page.waitForFunction(([s, v]) => document.querySelector(s).checkVisibility() === v, [selector, visible]);
+
+test('links reopen what was closed or filtered out since', async () => {
+  const { page } = await open(topics);
+  // The browser may open the tab itself before hashchange, so let the whole navigation finish first.
+  await page.evaluate(() => {
+    window.navigated = new Promise((done) => addEventListener('hashchange', () => done(true), { once: true }));
+  });
+  await page.locator('#to-claim').click();
+  await page.evaluate(() => window.navigated);
+  await shows(page, '#claim', true);
+  await page.evaluate(() => Aglaea.set('topic', 'first-topic'));
+  await shows(page, '#claim', false);
+  await page.locator('#to-claim').click();
+  await shows(page, '#claim', true);
+
+  const row = page.locator('#row-b');
+  for (let i = 0; i < 2; i++) {
+    await page.getByLabel('Team').selectOption('X');
+    await page.getByRole('searchbox').fill('a');
+    await row.waitFor({ state: 'hidden' });
+    await page.locator('#to-row').click();
+    await row.waitFor();
+    assert.equal(await page.getByLabel('Team').inputValue(), '');
+    assert.equal(await page.getByRole('searchbox').inputValue(), '');
+  }
+});
+
+test('page button styles leave the sort headers alone, and error margins sort', async () => {
+  const { page } = await open(topics);
+  const button = page.getByRole('button', { name: 'Latency' });
+  const style = await button.evaluate((el) => {
+    const { paddingTop, borderTopWidth, minHeight } = getComputedStyle(el);
+    return [paddingTop, borderTopWidth, parseFloat(minHeight) || 0];
+  });
+  assert.deepEqual(style, ['0px', '0px', 0]);
+  await button.click();
+  assert.deepEqual(await page.locator('tbody td:first-child').allTextContents(), ['b', 'a']);
+});
+
+test('each group of controls has a stable name for styles', async () => {
+  const { page } = await open(topics);
+  assert.deepEqual(await page.locator('[aglaea-ui]').evaluateAll((all) => all.map((el) => el.getAttribute('aglaea-ui'))), ['table', 'tabs', 'steps']);
+});
+
+test('the open tab scrolls into view in a single row', async () => {
+  const { page } = await open(topics, { viewport: { width: 320, height: 700 } });
+  await page.evaluate(() => Aglaea.set('topic', 'last-topic'));
+  const inside = await page.getByRole('tab', { selected: true }).evaluate((tab) => {
+    const [a, b] = [tab, tab.parentElement].map((el) => el.getBoundingClientRect());
+    return a.left >= b.left - 1 && a.right <= b.right + 1;
+  });
+  assert.equal(inside, true);
+});
+
+test('stacked rows show every column on a phone', async () => {
+  const { page } = await open(topics, { viewport: { width: 320, height: 700 } });
+  const cell = page.locator('#row-b td').nth(2);
+  const [box, label] = [await cell.boundingBox(), await cell.evaluate((el) => getComputedStyle(el, '::before').content)];
+  assert.ok(box.x >= 0 && box.x + box.width <= 320);
+  assert.equal(label, '"Latency"');
+  assert.equal(await page.getByRole('row').count(), 3);
+  assert.equal(await page.getByRole('button', { name: 'Latency' }).isVisible(), true);
+});
+
+test('tab headings do not repeat on screen but print, and copy buttons do not print', async () => {
+  const { page } = await open(topics);
+  const height = () => page.locator('#first-topic h2').evaluate((el) => el.getBoundingClientRect().height);
+  assert.equal(await height(), 1);
+  await page.emulateMedia({ media: 'print' });
+  assert.ok(await height() > 10);
+  assert.equal(await page.locator('#claim').isVisible(), true);
+  assert.equal(await page.getByRole('button', { name: 'Copy' }).count(), 0);
+});
+
+test('page search can open a closed tab where the browser supports it', async () => {
+  const { page } = await open(topics);
+  const last = page.locator('#last-topic');
+  assert.equal(await last.evaluate((el) => el.getBoundingClientRect().height), 0);
+  if ((await last.getAttribute('hidden')) === null) return; // Falls back to display: none.
+  await last.evaluate((el) => el.dispatchEvent(new Event('beforematch', { bubbles: true })));
+  await shows(page, '#claim', true);
+  assert.equal(await page.getByRole('tab', { selected: true }).textContent(), 'Last topic');
+});
+
+test('a page that restyles [hidden] still prints every tab', async () => {
+  const { page } = await open(topics.replace('<style>', '<style>[hidden] { display: none !important } '));
+  assert.equal(await page.locator('#claim').isVisible(), false);
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await page.locator('#claim').isVisible(), true);
+});

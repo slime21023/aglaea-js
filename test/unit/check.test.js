@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { check } from '../../src/check.js';
+import { asNumbers } from '../../src/cells.js';
 
 const page = (body) => `<!doctype html><html lang="en"><title>T</title><script src="aglaea.min.js"></script>\n${body}`;
 const USERS = '<input type="range" ag-var="users" min="100" max="10000" value="1000">';
@@ -102,6 +103,26 @@ test('checks tables', () => {
   only(table([['a', 'X', '1/2/2026'], ['b', 'X', '12/1/2025']]), /dates in "Cost".*YYYY-MM-DD/);
   only('<table ag-table="sort"><tr><td>1</td></tr></table>', /one <thead> row/);
   only('<table><tr><th ag-filter="x">a</th></tr></table>', /only works on a <th> inside a table with ag-table/);
+});
+
+test('sorts values with an error margin or a range', () => {
+  const numbers = (...texts) => asNumbers(texts);
+  assert.deepEqual(numbers('1,240 ± 30 ms', '980 ± 20 ms', '—'), [1240, 980, null]);
+  assert.deepEqual(numbers('-3.1 ± 0.2', '−10 ± 1', '2'), [-3.1, -10, 2]);
+  assert.deepEqual(numbers('12.4 ms ± 0.8 ms', '12.35 ms'), [12.4, 12.35]);
+  assert.deepEqual(numbers('12.4 (11.6–13.2) ms', '9.1 ms (n = 5)'), [12.4, 9.1]);
+  assert.deepEqual(numbers('5% +/- 1%', '12%'), [5, 12]);
+  assert.deepEqual(numbers('1.2e-3', '4E2'), [0.0012, 400]);
+  assert.equal(numbers('1 ± 0.1 s', '980 ± 20 ms'), null);
+  assert.equal(numbers('2026-01-02', '2026-01-03'), null);
+  only(table([['a', 'X', '1 ± 0.1 s'], ['b', 'X', '980 ± 20 ms']]), /cannot be read as numbers in one unit/);
+  only(table([['a', 'X', '1.2 × 10⁻³'], ['b', 'X', '4']]), /cannot be read as numbers in one unit/);
+});
+
+test('checks links inside the page', () => {
+  assert.deepEqual(messages(`${TABS}<a href="#b">b</a><a href="#top">top</a><a href="#">x</a><a href="https://a.test/#z">z</a>`), []);
+  assert.deepEqual(messages(`<p id="圖1">x</p><a href="#%E5%9C%961">1</a>`), []);
+  only('<p id="fig-1">x</p><a href="#fig-2">2</a>', /goes to "#fig-2".*Did you mean "#fig-1"/);
 });
 
 test('checks ag-copy with an id', () => {

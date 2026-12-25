@@ -20,21 +20,52 @@ function prepare(el, source) {
 // Panels are hidden with an attribute that only applies on screen, so they all print.
 const show = (panels, isOpen) => panels.forEach((panel, i) => panel.toggleAttribute('aglaea-off', !isOpen(panel, i)));
 
+/**
+ * Lets the browser's page search find a closed panel, where hidden="until-found" works.
+ * Older browsers, and pages that restyle [hidden], keep display: none instead.
+ */
+function searchable(panel, open) {
+  if (!('onbeforematch' in panel) || panel.matches('[hidden],[ag-show],[data-ag-show]')) return false;
+  panel.setAttribute('hidden', 'until-found');
+  const works = getComputedStyle(panel).display !== 'none';
+  panel.removeAttribute('hidden');
+  if (works) panel.addEventListener('beforematch', open);
+  return works;
+}
+
+/** Puts the open tab in the address, so reloading or sharing the page keeps it. */
+function remember(id) {
+  const url = new URL(location.href);
+  url.hash = id;
+  try {
+    history.replaceState(history.state, '', url);
+  } catch {
+    // Embedded pages may not be allowed to change their address.
+  }
+}
+
 export function bindPanels(el, source, { state, get, set, live, labels }) {
   const { name, panels } = prepare(el, source);
   const titles = panels.map((panel) => {
-    const title = panel.getAttribute('aria-label') ?? panel.querySelector('h1,h2,h3,h4,h5,h6')?.textContent.trim();
+    const heading = panel.querySelector('h1,h2,h3,h4,h5,h6');
+    const title = panel.getAttribute('aria-label') ?? heading?.textContent.trim();
     if (!panel.id || !title) throw new Error('Each tab needs an id and a heading or aria-label');
+    // The tab already shows this heading. It stays in print and for screen readers.
+    if (heading === panel.firstElementChild && heading?.textContent.trim() === title) heading.setAttribute('aglaea-title', '');
     return title;
   });
   state.declare(name, panels[0].id);
   labels.set(name, el.getAttribute('aria-label'));
 
-  const list = make('div', '', { role: 'tablist', 'aglaea-ui': '' });
+  const choose = (i) => {
+    set(name, panels[i].id);
+    remember(panels[i].id);
+  };
+  const list = make('div', '', { role: 'tablist', 'aglaea-ui': 'tabs' });
   if (el.hasAttribute('aria-label')) list.setAttribute('aria-label', el.getAttribute('aria-label'));
   const tabs = panels.map((panel, i) => {
     const tab = make('button', titles[i], { role: 'tab', id: `${panel.id}-tab`, 'aria-controls': panel.id });
-    tab.addEventListener('click', () => set(name, panel.id));
+    tab.addEventListener('click', () => choose(i));
     panel.setAttribute('role', 'tabpanel');
     panel.setAttribute('aria-labelledby', tab.id);
     return tab;
@@ -45,10 +76,12 @@ export function bindPanels(el, source, { state, get, set, live, labels }) {
     const last = tabs.length - 1;
     const to = { ArrowRight: now === last ? 0 : now + 1, ArrowLeft: now ? now - 1 : last, Home: 0, End: last }[key];
     if (to === undefined) return;
-    set(name, panels[to].id);
+    choose(to);
     tabs[to].focus();
   });
   el.prepend(list);
+  const findable = new Set(panels.filter((panel) => searchable(panel, () => set(name, panel.id))));
+  let shown;
 
   live(el, 'tabs', () => {
     const value = get(name);
@@ -58,9 +91,23 @@ export function bindPanels(el, source, { state, get, set, live, labels }) {
       const selected = panels[i].id === value;
       tab.setAttribute('aria-selected', selected);
       tab.tabIndex = selected ? 0 : -1;
+      if (!findable.has(panels[i])) return;
+      if (selected) panels[i].removeAttribute('hidden');
+      else panels[i].setAttribute('hidden', 'until-found');
+    });
+    if (value === shown) return;
+    shown = value;
+    // When the tabs scroll sideways, bring the open one into view without moving the page.
+    const tab = tabs.find((_, i) => panels[i].id === value).getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    if (tab.left < box.left || tab.right > box.right) list.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+  });
+  panels.forEach((panel) => {
+    openers.set(panel, () => {
+      set(name, panel.id);
+      return list;
     });
   });
-  panels.forEach((panel) => openers.set(panel, () => [name, panel.id]));
 }
 
 export function bindSteps(el, source, { state, get, set, live, labels, words }) {
@@ -68,7 +115,7 @@ export function bindSteps(el, source, { state, get, set, live, labels, words }) 
   state.declare(name, 1);
   labels.set(name, el.getAttribute('aria-label'));
 
-  const bar = make('div', '', { 'aglaea-ui': '' });
+  const bar = make('div', '', { 'aglaea-ui': 'steps' });
   const count = make('span', '', { role: 'status' });
   const move = (text, by) => {
     const button = make('button', text);
@@ -94,13 +141,14 @@ export function bindSteps(el, source, { state, get, set, live, labels, words }) 
     back.setAttribute('aria-disabled', value === 1);
     next.setAttribute('aria-disabled', value === panels.length);
   });
-  panels.forEach((panel, i) => openers.set(panel, () => [name, i + 1]));
+  panels.forEach((panel, i) => openers.set(panel, () => set(name, i + 1)));
 }
 
-const openers = new Map();
+/** What to do when a link leads to an element or into it. May return what to scroll to instead. */
+export const openers = new Map();
 
-/** Opens every panel around the element named in the address, so links into closed panels work. */
-export function openTarget(set) {
+/** Opens everything around the element named in the address, so links into closed panels work. */
+export function openTarget() {
   let id = location.hash.slice(1);
   try {
     id = decodeURIComponent(id);
@@ -109,13 +157,11 @@ export function openTarget(set) {
   }
   const target = id && document.getElementById(id);
   if (!target) return;
-  let found = false;
+  let place;
   for (let el = target; el; el = el.parentElement) {
-    const open = openers.get(el);
-    if (open) {
-      set(...open());
-      found = true;
-    }
+    const instead = openers.get(el)?.();
+    // A link to a whole tab shows its tab buttons too.
+    if (openers.has(el)) place ??= (el === target && instead) || target;
   }
-  if (found) queueMicrotask(() => target.scrollIntoView());
+  if (place) queueMicrotask(() => place.scrollIntoView());
 }

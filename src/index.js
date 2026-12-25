@@ -232,9 +232,13 @@ function start() {
   });
   each('copy', bindCopy);
   ready = true;
-  openTarget(set);
+  openTarget();
   flush();
-  addEventListener('hashchange', () => openTarget(set));
+  addEventListener('hashchange', openTarget);
+  // Following the same link again does not change the address, but its target may be closed by now.
+  addEventListener('click', ({ target }) => {
+    if (target.closest?.('a[href^="#"]')?.hash === location.hash) openTarget();
+  });
   // Browsers may restore form values after reload or back navigation.
   addEventListener('pageshow', () => controls.forEach((sync) => sync()));
 }

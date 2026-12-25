@@ -32,14 +32,14 @@
 :where([aglaea-ui] :is(input, select)) {
   font: inherit;
 }
-:where(th > button[aglaea-sort]) {
-  font: inherit;
-  color: inherit;
-  text-align: inherit;
-  padding: 0;
-  background: none;
-  border: 0;
+/* Not in :where(), because a page's own button styles would break the header row. */
+th > button[aglaea-sort] {
+  all: unset;
   cursor: pointer;
+}
+th > button[aglaea-sort]:focus-visible {
+  outline: 2px solid;
+  outline-offset: 2px;
 }
 :where(th > button[aglaea-sort])::after {
   content: ' ↕';
@@ -55,8 +55,23 @@
 }
 
 @media screen {
-  [aglaea-off] {
+  [aglaea-off]:not([hidden='until-found']) {
     display: none !important;
+  }
+  [aglaea-off] {
+    height: 0 !important;
+    min-height: 0 !important;
+    margin-block: 0 !important;
+    padding-block: 0 !important;
+    border-block: 0 !important;
+  }
+  [aglaea-title] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   [aglaea-error] {
     outline: 2px dashed #c00;
@@ -69,10 +84,45 @@
   }
 }
 
+@media screen and (max-width: 600px) {
+  [aglaea-stack],
+  [aglaea-stack] :is(thead, tbody, tr, th, td) {
+    display: block;
+  }
+  [aglaea-stack] thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em 1em;
+  }
+  [aglaea-stack] tbody tr {
+    padding-block: 0.6em;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  }
+  [aglaea-stack] [aglaea-label] {
+    display: flow-root;
+    padding: 0.15em 0 0.15em 8em;
+    border: 0;
+    text-align: start;
+  }
+  [aglaea-stack] [aglaea-label]::before {
+    content: attr(aglaea-label);
+    float: left;
+    width: 7.5em;
+    margin-left: -8em;
+    font-weight: 400;
+    opacity: 0.7;
+  }
+}
+
 /* On paper nothing can be opened, so show every panel, note and answer. */
 @media print {
-  [aglaea-ui] {
+  [aglaea-ui],
+  [ag-copy],
+  [data-ag-copy] {
     display: none !important;
+  }
+  [aglaea-off] {
+    content-visibility: visible !important;
   }
   th > button[aglaea-sort]::after {
     content: none;
