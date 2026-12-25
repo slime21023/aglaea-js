@@ -1,34 +1,60 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { check } from '../src/check.js';
+import { inline } from '../src/inline.js';
 
-const [command, ...rest] = process.argv.slice(2);
-const json = rest.includes('--json');
-const files = rest.filter((argument) => !argument.startsWith('--'));
+const USAGE = `Usage:
+  aglaea-js check [--json] <file.html> ...
+  aglaea-js inline <file.html> [-o <output.html>]   (without -o, the file itself is updated)`;
 
-if (command !== 'check' || !files.length) {
-  console.error('Usage: aglaea-js check [--json] <file.html> ...');
+const stop = (message) => {
+  console.error(message);
   process.exit(2);
+};
+
+function read(file) {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch (error) {
+    return stop(`Cannot read ${file}: ${error.message}`);
+  }
 }
 
-const results = [];
-for (const file of files) {
+function runCheck(files, json) {
+  const results = files.flatMap((file) => check(read(file)).map((problem) => ({ file, ...problem })));
+  const errors = results.filter(({ level }) => level === 'error').length;
+  if (json) console.log(JSON.stringify(results, null, 2));
+  else {
+    for (const { file, line, column, level, message, fix } of results) {
+      console.log(`${file}:${line}:${column} ${level}: ${message}${fix ? `\n  fix: ${fix}` : ''}`);
+    }
+    console.log(`${errors} errors, ${results.length - errors} warnings`);
+  }
+  process.exitCode = errors ? 1 : 0;
+}
+
+function runInline(file, output = file) {
+  const library = new URL('../dist/aglaea.min.js', import.meta.url);
+  if (!existsSync(library)) stop('dist/aglaea.min.js is missing. Run "npm run build" first');
   let html;
   try {
-    html = readFileSync(file, 'utf8');
+    html = inline(read(file), readFileSync(library, 'utf8'));
   } catch (error) {
-    console.error(`Cannot read ${file}: ${error.message}`);
-    process.exit(2);
+    stop(`${file}: ${error.message}`);
   }
-  for (const problem of check(html)) results.push({ file, ...problem });
+  writeFileSync(output, html);
+  console.log(`Wrote ${output}`);
 }
 
-const errors = results.filter(({ level }) => level === 'error').length;
-if (json) console.log(JSON.stringify(results, null, 2));
-else {
-  for (const { file, line, column, level, message, fix } of results) {
-    console.log(`${file}:${line}:${column} ${level}: ${message}${fix ? `\n  fix: ${fix}` : ''}`);
-  }
-  console.log(`${errors} errors, ${results.length - errors} warnings`);
+let parsed;
+try {
+  parsed = parseArgs({ allowPositionals: true, options: { json: { type: 'boolean' }, output: { type: 'string', short: 'o' } } });
+} catch (error) {
+  stop(`${error.message}\n${USAGE}`);
 }
-process.exitCode = errors ? 1 : 0;
+const { values, positionals: [command, ...files] } = parsed;
+
+if (command === 'check' && files.length) runCheck(files, values.json);
+else if (command === 'inline' && files.length === 1) runInline(files[0], values.output);
+else stop(USAGE);

@@ -12,8 +12,10 @@ const only = (body, pattern) => {
   assert.match(found[0], pattern);
 };
 
-test('accepts the example report', () => {
-  assert.deepEqual(check(readFileSync(new URL('../../examples/cost-report.html', import.meta.url), 'utf8')), []);
+test('accepts the example reports', () => {
+  for (const name of ['cost-report', 'review-report']) {
+    assert.deepEqual(check(readFileSync(new URL(`../../examples/${name}.html`, import.meta.url), 'utf8')), [], name);
+  }
 });
 
 test('reports the position and a likely fix', () => {
@@ -23,9 +25,9 @@ test('reports the position and a likely fix', () => {
   });
 });
 
-test('finds misspelled, planned and data- attributes', () => {
+test('finds misspelled, missing and data- attributes', () => {
   only(`${USERS}<b ag-txt="users"></b>`, /Unknown attribute ag-txt .*"ag-text"/);
-  only('<div ag-tabs="plan"></div>', /ag-tabs is not available in this version/);
+  only('<b ag-note="x">y</b>', /There is no ag-note .*popovertarget/);
   only(`${USERS}<b data-ag-text="user">1</b>`, /data-ag-text: Unknown variable "user"/);
 });
 
@@ -60,7 +62,9 @@ test('reads starting values the way browsers do', () => {
   assert.deepEqual(messages('<input type="range" ag-var="x"><b ag-text="x">50</b>'), []);
   assert.deepEqual(messages('<input type="range" ag-var="x" min="0" max="10" step="4" value="9"><b ag-text="x">8</b>'), []);
   assert.deepEqual(messages('<select ag-var="s" ag-type="number"><option>1<option selected>2</select><b ag-text="s * 2">4</b>'), []);
-  only('<input type="radio" ag-var="r" value="a">', /No radio button for "r" is selected/);
+  const radios = '<input type="radio" ag-var="r" value="a"><input type="radio" ag-var="r" value="b">';
+  assert.deepEqual(messages(`${radios}<p ag-show="r == ''">?</p><button ag-set="r = 'b'">b</button><button ag-set="r = ''">x</button>`), []);
+  only(`${radios}<button ag-set="r = 'c'">c</button>`, /no option "c"\. Options: a, b/);
 });
 
 test('requires the script, safe containers and valid formats', () => {
@@ -70,7 +74,46 @@ test('requires the script, safe containers and valid formats', () => {
   only(`${USERS}<button ag-copy="users nope">x</button>`, /Unknown variable "nope"/);
 });
 
-test('accepts the example in the agent guide', () => {
+const TABS = '<div ag-tabs="plan"><section id="a"><h3>A</h3></section><section id="b"><h3>B</h3></section></div>';
+const STEPS = '<ol ag-steps="step"><li>1</li><li>2</li></ol>';
+const table = (rows, options = 'sort', head = '<th>Name</th><th ag-filter="team">Team</th><th>Cost</th>') =>
+  `<table ag-table="${options}"><thead><tr>${head}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const ROWS = [['a', 'X', '$1,200'], ['b', 'Y', '$30'], ['c', 'X', '—']];
+
+test('checks tabs and steps', () => {
+  assert.deepEqual(messages(`${TABS}${STEPS}<button ag-set="plan = 'b'; step = step + 1">x</button><button ag-copy="plan step">c</button>`), []);
+  only(`${TABS}<button ag-set="plan = 'c'">x</button>`, /no option "c"\. Options: a, b/);
+  only(`${STEPS}<button ag-set="step = 3">x</button>`, /goes from 1 to 2, cannot set it to 3/);
+  only(TABS.replace(' id="b"', ''), /has no id/);
+  only(TABS.replace('<h3>B</h3>', 'B'), /has no title/);
+  only(TABS.replace('id="b"', 'id="a"'), /"a" is used more than once/);
+  only(`${STEPS}${TABS.replace('plan', 'step')}`, /declared twice/);
+  only('<div ag-steps="s"><p>1</p></div>', /at least two/);
+  only(`${TABS}<a href="#b" ag-set="plan = 'b'">b</a>`, /Remove ag-set; a link to the id of a tab/);
+  only(`<input type="hidden" ag-var="plan" value="a">${TABS}`, /already declares it/);
+});
+
+test('checks tables', () => {
+  assert.deepEqual(messages(`${table(ROWS, 'sort search')}<button ag-set="team = 'X'">x</button><button ag-copy="team">c</button>`), []);
+  only(`${table(ROWS)}<button ag-set="team = 'Z'">x</button>`, /no option "Z"/);
+  only(table([...ROWS, ['d', 'X']]), /2 cells, but the table has 3 columns/);
+  only(table(ROWS, 'filter', '<th>N</th><th>T</th><th>C</th>'), /Unknown option "filter".*ag-filter/);
+  only(table([['a', 'X', '10 KB'], ['b', 'X', '2 MB']]), /different units/);
+  only(table([['a', 'X', '1/2/2026'], ['b', 'X', '12/1/2025']]), /dates in "Cost".*YYYY-MM-DD/);
+  only('<table ag-table="sort"><tr><td>1</td></tr></table>', /one <thead> row/);
+  only('<table><tr><th ag-filter="x">a</th></tr></table>', /only works on a <th> inside a table with ag-table/);
+});
+
+test('checks ag-copy with an id', () => {
+  assert.deepEqual(messages('<pre id="cmd">ls</pre><button ag-copy="#cmd">c</button>'), []);
+  only('<button ag-copy="#cmd">c</button>', /No element has the id "cmd"/);
+  only('<pre id="cmd">ls</pre><button ag-copy="#cmd x">c</button>', /either one #id or a list/);
+});
+
+test('accepts every example in the agent guide', () => {
   const guide = readFileSync(new URL('../../docs/agent-guide.md', import.meta.url), 'utf8');
-  assert.deepEqual(check(/```html\n([^]*?)```/.exec(guide)[1]), []);
+  const [full, ...recipes] = [...guide.matchAll(/```html\n([^]*?)```/g)].map(([, html]) => html);
+  assert.deepEqual(check(full), []);
+  assert.ok(recipes.length >= 4);
+  for (const recipe of recipes) assert.deepEqual(messages(recipe), [], recipe);
 });

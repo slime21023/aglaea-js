@@ -1,35 +1,44 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import * as playwright from 'playwright';
+import { inline } from '../../src/inline.js';
 import { check } from '../../src/check.js';
 
+const review = readFileSync(new URL('../../examples/review-report.html', import.meta.url), 'utf8');
 const library = readFileSync(new URL('../../dist/aglaea.min.js', import.meta.url), 'utf8');
 const example = readFileSync(new URL('../../examples/cost-report.html', import.meta.url), 'utf8');
 // No eval, no network and no inline styles added by script.
 const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">`;
 
 let browser;
-before(async () => { browser = await chromium.launch(); });
+before(async () => { browser = await playwright[process.env.BROWSER ?? 'chromium'].launch(); });
 after(() => browser.close());
 
 async function open(html, options) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
+  page.setDefaultTimeout(5000);
   const logs = [];
-  page.on('console', (m) => m.type() === 'error' && !/Content Security Policy/.test(m.text()) && logs.push(m.text()));
+  // The test policy also blocks the examples' own <style> and the favicon; only script and eval reports matter.
+  const expected = (text) => /Content.Security.Policy/.test(text) && !/eval|script-src/.test(text);
+  page.on('console', (m) => m.type() === 'error' && !expected(m.text()) && logs.push(m.text()));
   page.on('pageerror', (e) => logs.push(e.message));
+  // Each browser grants clipboard access differently, so record what the page writes.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { window.copied = text; } } });
+  });
   await page.route('**/*', (route) => route.fulfill({ contentType: 'text/html', body: html }));
   await page.goto('https://report.test/');
   return { page, logs };
 }
 
-const wrap = (body) => `<!doctype html><html lang="en"><head>${csp}<title>T</title><script>${library}</script></head><body>${body}</body></html>`;
-const inlined = example.replace(/<script src=[^>]*><\/script>/, () => `${csp}<script>${library}</script>`);
-const clipboard = { permissions: ['clipboard-read', 'clipboard-write'] };
+const wrap = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${csp}<title>T</title><script>${library}</script></head><body>${body}</body></html>`;
+const embed = (html) => inline(html, library).replace('<title>', `${csp}<title>`);
+const inlined = embed(example);
 
 test('runs the example under a CSP without eval', async () => {
-  const { page, logs } = await open(inlined, clipboard);
+  const { page, logs } = await open(inlined);
   const cost = page.locator('[ag-text=cost]');
   const over = page.locator('[ag-show]');
   assert.equal(await cost.textContent(), '$300');
@@ -49,7 +58,7 @@ test('runs the example under a CSP without eval', async () => {
   await page.getByText('複製結果給 agent').click();
   await page.locator('[aglaea-done]').waitFor();
   assert.equal(
-    await page.evaluate(() => navigator.clipboard.readText()),
+    await page.evaluate(() => window.copied),
     '# 成本評估\n\n- 使用者數 (users): 8000 (initial: 1000)\n- 方案 (plan): pro (initial: basic)\n- cost: 4000\n- 備註 (memo):\n  > 第一行\n  > 第二行\n',
   );
   assert.deepEqual(logs, []);
@@ -130,3 +139,94 @@ hi</textarea><input type="checkbox" ag-var="g" checked>
   const expected = check(wrap(body)).filter((p) => p.fix?.startsWith('Write')).map((p) => p.fix.match(/^Write "(.*)" inside/)[1]);
   assert.deepEqual(shown, expected);
 });
+
+test('tabs work with the mouse, the keyboard and links', async () => {
+  const { page, logs } = await open(embed(review));
+  const index = page.getByRole('tab', { name: '加索引' });
+  assert.equal(await page.locator('#index').isVisible(), false);
+  await index.click();
+  assert.equal(await page.locator('#index').isVisible(), true);
+  assert.equal(await page.locator('#cache').isVisible(), false);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.getByRole('tab', { selected: true }).textContent(), '加快取');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), '加快取');
+  await page.evaluate(() => { location.hash = 'index'; });
+  await page.locator('#index').waitFor();
+  assert.deepEqual(logs, []);
+});
+
+test('steps drive other elements and stop at both ends', async () => {
+  const { page, logs } = await open(embed(review));
+  const next = page.getByRole('button', { name: '下一步' });
+  await next.click();
+  await next.click();
+  await next.click({ force: true });
+  assert.equal(await page.locator('ol > li:visible').innerText(), '查詢資料庫並寫回快取。');
+  assert.equal(await page.locator('circle').getAttribute('cx'), '250');
+  assert.equal(await next.getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), '下一步');
+  assert.deepEqual(logs, []);
+});
+
+test('tables sort, search and filter', async () => {
+  const { page, logs } = await open(embed(review));
+  const names = () => page.locator('tbody tr:visible td:first-child').allTextContents();
+  const latency = page.getByRole('button', { name: 'P95 延遲' });
+  await latency.click();
+  assert.deepEqual(await names(), ['/login', '/search', '/orders', '/orders/export']);
+  await latency.click();
+  assert.deepEqual(await names(), ['/orders/export', '/orders', '/search', '/login']);
+  await latency.click();
+  assert.deepEqual(await names(), ['/orders', '/search', '/orders/export', '/login']);
+
+  await page.getByText('只看訂單團隊').click();
+  assert.deepEqual(await names(), ['/orders', '/orders/export']);
+  assert.equal(await page.getByLabel('團隊').inputValue(), '訂單');
+  await page.getByRole('searchbox').fill('EXPORT');
+  assert.deepEqual(await names(), ['/orders/export']);
+  assert.equal(await page.getByText('1 / 4 列').isVisible(), true);
+  await page.getByLabel('團隊').selectOption('');
+  await page.getByRole('searchbox').fill('');
+  assert.equal((await names()).length, 4);
+  assert.deepEqual(logs, []);
+});
+
+test('blank cells sort last in both directions', async () => {
+  const cells = ['3', '—', '-10', '', '2.5'].map((v) => `<tr><td>${v}</td></tr>`).join('');
+  const { page } = await open(wrap(`<table ag-table="sort"><thead><tr><th>N</th></tr></thead><tbody>${cells}</tbody></table>`));
+  await page.getByRole('button').click();
+  assert.deepEqual(await page.locator('td').allTextContents(), ['-10', '2.5', '3', '—', '']);
+  await page.getByRole('button').click();
+  assert.deepEqual(await page.locator('td').allTextContents(), ['3', '2.5', '-10', '—', '']);
+});
+
+test('review items start unanswered and copy with labels', async () => {
+  const { page, logs } = await open(embed(review));
+  const pending = page.getByText('還有項目尚未審核');
+  assert.equal(await pending.isVisible(), true);
+  await page.getByRole('group', { name: '匯出改為背景工作' }).getByLabel('採納').check();
+  await page.getByText('複製審核結果').click();
+  await page.locator('[aglaea-done]').waitFor();
+  assert.equal(
+    await page.evaluate(() => window.copied),
+    '# API 效能檢視\n\n- 改善方案 (plan): cache\n- 匯出改為背景工作 (d1): 採納 (initial: (empty))\n- 搜尋端點加入限流 (d2): (empty)\n',
+  );
+  await page.getByRole('group', { name: '搜尋端點加入限流' }).getByLabel('略過').check();
+  assert.equal(await pending.isVisible(), false);
+  await page.getByText('複製指令').click();
+  await page.waitForFunction(() => window.copied.startsWith('curl'));
+  assert.equal(await page.evaluate(() => window.copied), 'curl -s https://api.example.com/orders/export');
+  assert.deepEqual(logs, []);
+});
+
+for (const javaScriptEnabled of [true, false]) {
+  test(`printing shows every panel and note, scripts ${javaScriptEnabled ? 'on' : 'off'}`, async () => {
+    const { page } = await open(embed(review), { javaScriptEnabled });
+    await page.emulateMedia({ media: 'print' });
+    assert.equal(await page.locator('ol > li:visible').count(), 3);
+    assert.equal(await page.locator('#index').isVisible(), true);
+    assert.equal(await page.getByRole('tab').count(), 0);
+    // Notes print only when the library's styles are there.
+    assert.equal(await page.locator('#cache-note').isVisible(), javaScriptEnabled);
+  });
+}

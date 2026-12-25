@@ -1,6 +1,6 @@
 {
   "name": "aglaea-js",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Attribute-driven interactivity for single-file HTML reports and notes written by agents.",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,10 @@
 import { evaluate, isName, parseAssignments, parseAttributes, parseExpression } from './expr.js';
 import { formatValue, parseFormat, plain } from './format.js';
+import { bindPanels, bindSteps, openTarget } from './panels.js';
 import { createState } from './state.js';
+import STYLES from './styles.css';
+import { bindTable } from './table.js';
+import { words } from './words.js';
 
 const state = createState();
 const { get } = state;
@@ -87,17 +91,18 @@ function bindControl(el, name) {
   const convert = (text) => (numeric ? (text.trim() ? Number(text) : NaN) : text);
   const read = () => (kind === 'checkbox' ? el.checked : convert(el.value));
 
-  let start;
-  if (kind === 'checkbox') start = el.defaultChecked;
-  else if (el.tagName === 'SELECT') start = convert(([...el.options].find((o) => o.defaultSelected) ?? el.options[0])?.value ?? '');
-  else start = el.defaultValue === '' ? read() : convert(el.defaultValue);
-
   if (kind === 'radio') {
-    if (el.defaultChecked) state.declare(name, read(), read());
-    else if (!document.querySelector(`input[type=radio][ag-var="${name}"][checked],input[type=radio][data-ag-var="${name}"][checked]`)) {
-      throw new Error(`One radio button for "${name}" needs the checked attribute`);
-    }
-  } else state.declare(name, read(), start);
+    // A group may start unanswered, which leaves its variable empty.
+    const group = [...document.querySelectorAll('input[type=radio]')].filter((r) => attribute(r, 'var')?.trim() === name);
+    const pick = (test) => convert(group.find(test)?.value ?? '');
+    state.declare(name, pick((r) => r.checked), pick((r) => r.defaultChecked));
+  } else {
+    let start;
+    if (kind === 'checkbox') start = el.defaultChecked;
+    else if (el.tagName === 'SELECT') start = convert(([...el.options].find((o) => o.defaultSelected) ?? el.options[0])?.value ?? '');
+    else start = el.defaultValue === '' ? read() : convert(el.defaultValue);
+    state.declare(name, read(), start);
+  }
 
   if (!labels.get(name)) labels.set(name, labelOf(el));
   const sync = () => {
@@ -156,20 +161,24 @@ function summary(names) {
   const lines = names.map((name) => {
     const label = labels.get(name);
     const value = get(name);
-    const text = plain(value);
+    const text = plain(value) || '(empty)';
     const head = `- ${label ? `${label} (${name})` : name}:`;
     if (text.includes('\n')) return `${head}\n${text.replace(/^/gm, '  > ')}`;
     const changed = state.values.has(name) && !Object.is(state.initial.get(name), value);
-    return `${head} ${text}${changed ? ` (initial: ${plain(state.initial.get(name))})` : ''}`;
+    return `${head} ${text}${changed ? ` (initial: ${plain(state.initial.get(name)) || '(empty)'})` : ''}`;
   });
   return `# ${document.title || 'Report'}\n\n${lines.join('\n')}\n`;
 }
 
 function bindCopy(el, source) {
   const names = source.trim().split(/[\s,]+/).filter(Boolean);
+  const target = names[0]?.startsWith('#') && document.getElementById(names[0].slice(1));
+  if (names.some((name) => name.startsWith('#')) && (names.length > 1 || !target)) {
+    throw new Error(names.length > 1 ? 'Copy either one #id or a list of variables' : `No element has the id "${names[0].slice(1)}"`);
+  }
   let box;
   asButton(el, 'copy', async () => {
-    const text = summary(names.length ? names : [...state.values.keys()]);
+    const text = target ? (target.value ?? target.innerText).trimEnd() : summary(names.length ? names : [...state.values.keys()]);
     try {
       await navigator.clipboard.writeText(text);
       box?.remove();
@@ -195,18 +204,17 @@ function bindCopy(el, source) {
 
 function addStyles() {
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(`
-[ag-show][hidden],[data-ag-show][hidden]{display:none!important}
-@media screen{
-[aglaea-error]{outline:2px dashed #c00;outline-offset:2px}
-[aglaea-error]::after{content:" ⚠ " attr(aglaea-error);color:#c00;font:12px/1.4 monospace}
-}`);
+  sheet.replaceSync(STYLES);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }
 
 function start() {
   addStyles();
   each('var', (el, name) => bindControl(el, name.trim()));
+  const tools = { state, get, set, live, labels, attribute, words: words(document.documentElement.lang) };
+  each('tabs', (el, source) => bindPanels(el, source, tools));
+  each('steps', (el, source) => bindSteps(el, source, tools));
+  each('table', (el, source) => bindTable(el, source, tools));
   each('let', (el, source) => parseAssignments(source).forEach(({ name, tree }) => state.derive(name, tree)));
   each('let', (el, source) => {
     const names = parseAssignments(source).map(({ name }) => name);
@@ -224,7 +232,9 @@ function start() {
   });
   each('copy', bindCopy);
   ready = true;
+  openTarget(set);
   flush();
+  addEventListener('hashchange', () => openTarget(set));
   // Browsers may restore form values after reload or back navigation.
   addEventListener('pageshow', () => controls.forEach((sync) => sync()));
 }

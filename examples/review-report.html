@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>API 效能檢視</title>
+  <style>
+    body { font: 16px/1.7 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color-scheme: light dark; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: 0.4rem 0.75rem; border-bottom: 1px solid #8885; text-align: left; }
+    pre { padding: 1rem; background: #8882; overflow-x: auto; }
+    [popover] { max-width: 20rem; padding: 1rem; }
+  </style>
+  <script src="../dist/aglaea.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>API 效能檢視</h1>
+
+  <h2>端點</h2>
+  <table ag-table="sort search">
+    <thead><tr><th>端點</th><th ag-filter="team">團隊</th><th>P95 延遲</th><th>錯誤率</th></tr></thead>
+    <tbody>
+      <tr><td>/orders</td><td>訂單</td><td>1,240 ms</td><td>0.8%</td></tr>
+      <tr><td>/search</td><td>搜尋</td><td>860 ms</td><td>0.2%</td></tr>
+      <tr><td>/orders/export</td><td>訂單</td><td>9,300 ms</td><td>2.4%</td></tr>
+      <tr><td>/login</td><td>帳號</td><td>95 ms</td><td>0.1%</td></tr>
+    </tbody>
+  </table>
+  <button ag-set="team = '訂單'">只看訂單團隊</button>
+
+  <h2>請求流程</h2>
+  <svg viewBox="0 0 300 40" role="img" aria-label="請求經過的三個階段">
+    <circle cy="20" r="12" fill="#3b7dd8" cx="50" ag-attr="cx: step * 100 - 50" />
+  </svg>
+  <ol ag-steps="step" aria-label="請求流程">
+    <li>閘道驗證身分。</li>
+    <li>先查<button popovertarget="cache-note">快取</button>，沒有命中才往下走。</li>
+    <li>查詢資料庫並寫回快取。</li>
+  </ol>
+  <div popover id="cache-note">暫時保存結果，下次不必重新計算。</div>
+
+  <h2>改善方案</h2>
+  <div ag-tabs="plan" aria-label="改善方案">
+    <section id="cache"><h3>加快取</h3><p>兩天完成，預估 P95 下降 40%。</p></section>
+    <section id="index"><h3>加索引</h3><p>半天完成，只影響匯出端點。</p></section>
+  </div>
+
+  <h2>審核</h2>
+  <fieldset>
+    <legend>匯出改為背景工作</legend>
+    <label><input type="radio" name="d1" ag-var="d1" value="採納"> 採納</label>
+    <label><input type="radio" name="d1" ag-var="d1" value="略過"> 略過</label>
+  </fieldset>
+  <fieldset>
+    <legend>搜尋端點加入限流</legend>
+    <label><input type="radio" name="d2" ag-var="d2" value="採納"> 採納</label>
+    <label><input type="radio" name="d2" ag-var="d2" value="略過"> 略過</label>
+  </fieldset>
+  <p ag-show="d1 == '' || d2 == ''">還有項目尚未審核。</p>
+  <button ag-copy="plan d1 d2">複製審核結果給 agent</button>
+
+  <h2>重現指令</h2>
+  <pre id="command">curl -s https://api.example.com/orders/export</pre>
+  <button ag-copy="#command">複製指令</button>
+</main>
+</body>
+</html>

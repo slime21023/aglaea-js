@@ -33,7 +33,7 @@
 </html>
 ```
 
-要做成單一檔案時，把 `aglaea.min.js` 的內容直接放進 `<script>`。
+寫好並檢查後，用 `npx aglaea-js inline report.html` 把函式庫嵌進同一個檔案。
 
 ## 屬性
 
@@ -47,7 +47,14 @@
 | `ag-set="users = 8000; plan = 'pro'"` | `button` | 點擊時依序改變變數。 |
 | `ag-copy="users plan cost"` | `button` | 複製變數，可包含 `ag-let` 的變數；留空則複製所有 `ag-var`。 |
 
-`ag-*` 都可以改寫成 `data-ag-*`。
+| `ag-copy="#prompt"` | `button` | 複製該 id 元素的文字，例如指令或提示詞。 |
+| `ag-tabs="plan"` | 容器 | 每個直接子元素是一頁，要有 `id`（變數的值）；其中第一個 `h1` 到 `h6` 是頁籤文字，沒有標題時用 `aria-label`。初始顯示第一頁。用 `<a href="#該頁的id">` 就能連到並打開分頁。 |
+| `ag-steps="step"` | `ol` 或容器 | 每個直接子元素是一步，變數從 1 起算，自動加上前後按鈕。 |
+| `ag-table="sort search"` | `table` | 排序、搜尋，可只寫一個。要有一列 `thead` 和一個 `tbody`，不能合併儲存格。空白與「—」永遠排在最後。 |
+| `ag-filter="team"` | 上述表格的 `th` | 加上篩選選單。變數初始為 `''`，代表全部。 |
+| `ag-value="1536"` | 上述表格的 `td` | 指定排序用的值。同一欄單位不同或日期不是 `YYYY-MM-DD` 時才需要。 |
+
+`ag-*` 都可以改寫成 `data-ag-*`。不要自己寫頁籤按鈕、上一步按鈕、搜尋框或排序箭頭，函式庫會加上，也會處理鍵盤操作、ARIA 角色與列印。`ag-tabs`、`ag-steps`、`ag-filter` 會自己宣告變數，不需要另寫 `ag-var`，也能用在 `ag-set`、`ag-copy` 和算式裡。
 
 ## 算式
 
@@ -60,9 +67,65 @@
 
 1. **初始內容要正確。** `ag-text` 裡先寫好初始結果；一開始不成立的 `ag-show` 要加 `hidden`；`ag-attr` 控制的屬性也要先寫初始值。
 2. **`ag-text` 會取代元素的全部文字。** 單位放在外面：`<b ag-text="cost">300</b> 元`。
-3. **radio 每一顆都要寫 `ag-var`，** `name` 相同，並讓其中一顆有 `checked`。
+3. **radio 每一顆都要寫 `ag-var` 和 `value`，** `name` 相同。都沒有 `checked` 時，變數是 `''`，表示尚未作答。
 4. **變數名稱只能用英數與底線，** 不能以數字開頭。
-5. **之後才用 JS 加進頁面的元素不會生效。**
+5. **分頁和步驟的內容不要加 `hidden`。** 函式庫會處理，沒有腳本時才能全部讀到。
+6. **之後才用 JS 加進頁面的元素不會生效。**
+
+## 寫法範本
+
+**註解：** 用瀏覽器原生的 popover。
+
+```html
+<p>先查<button popovertarget="cache-note">快取</button>。</p>
+<div popover id="cache-note">暫時保存結果，下次不必重新計算。</div>
+```
+
+**步驟帶動圖：** 圖的屬性依步驟變數計算。
+
+```html
+<svg viewBox="0 0 300 40" role="img" aria-label="三個階段">
+  <circle cy="20" r="12" cx="50" ag-attr="cx: step * 100 - 50" />
+</svg>
+<ol ag-steps="step"><li>接收</li><li>處理</li><li>回應</li></ol>
+```
+
+**自測與計分：**
+
+```html
+<main ag-let="score = (q1 == 'b' ? 1 : 0) + (q2 == 'a' ? 1 : 0)">
+  <fieldset>
+    <legend>快取的主要目的？</legend>
+    <label><input type="radio" name="q1" ag-var="q1" value="a"> 節省空間</label>
+    <label><input type="radio" name="q1" ag-var="q1" value="b"> 加快讀取</label>
+  </fieldset>
+  <p ag-show="q1 == 'b'" hidden>答對了。</p>
+  <p ag-show="q1 != '' && q1 != 'b'" hidden>再想想。</p>
+  <fieldset>
+    <legend>資料更新後，快取應該？</legend>
+    <label><input type="radio" name="q2" ag-var="q2" value="a"> 失效或更新</label>
+    <label><input type="radio" name="q2" ag-var="q2" value="b"> 保持不變</label>
+  </fieldset>
+  <details><summary>看解說</summary>快取用空間換取時間，來源改變後要跟著更新。</details>
+  <p>得分：<b ag-text="score">0</b> / 2</p>
+</main>
+```
+
+**逐項審核：** 每項一組 radio，最後複製回傳。
+
+```html
+<fieldset>
+  <legend>匯出改為背景工作</legend>
+  <label><input type="radio" name="d1" ag-var="d1" value="採納"> 採納</label>
+  <label><input type="radio" name="d1" ag-var="d1" value="修改"> 修改</label>
+  <label><input type="radio" name="d1" ag-var="d1" value="略過"> 略過</label>
+</fieldset>
+<label>補充說明 <textarea ag-var="note1"></textarea></label>
+<p ag-show="d1 == ''">還有項目尚未審核。</p>
+<button ag-copy="d1 note1">複製審核結果給 agent</button>
+```
+
+**並排比較：** 用 CSS grid，不需要 `ag-*`。
 
 ## 完成後檢查
 

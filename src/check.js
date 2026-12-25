@@ -1,14 +1,18 @@
 import { parse } from 'parse5';
+import { asNumbers, isBlank, squash, tableOptions } from './cells.js';
 import { evaluate, isName, parseAssignments, parseAttributes, parseExpression } from './expr.js';
 import { formatValue, parseFormat, plain } from './format.js';
 import { createState } from './state.js';
 
-const KNOWN = ['var', 'type', 'let', 'text', 'format', 'show', 'attr', 'set', 'copy'];
-const PLANNED = ['tabs', 'steps', 'table', 'note', 'quiz', 'filter', 'value'];
+const KNOWN = ['var', 'type', 'let', 'text', 'format', 'show', 'attr', 'set', 'copy', 'tabs', 'steps', 'table', 'filter', 'value'];
+const RECIPES = {
+  note: 'Use <button popovertarget="id"> with an element that has popover and that id',
+  quiz: 'Use radio buttons with ag-var, ag-show for the result and <details> for the answer',
+};
 const NO_VALUE = /^(file|password|submit|reset|button|image)$/;
 
-const squash = (text) => text.replace(/[\s\u00a0\u202f]+/g, ' ').trim();
 const children = (node) => node.childNodes ?? [];
+const elementsIn = (node) => children(node).filter((child) => child.tagName);
 const textOf = (node) => (node.nodeName === '#text' ? node.value : children(node).map(textOf).join(''));
 
 function* walk(node) {
@@ -116,6 +120,7 @@ export function check(html) {
   const state = createState();
   const choices = new Map();
   const controls = new Map();
+  const limits = new Map();
 
   const add = (level, el, name, message, fix) => {
     const place = el?.sourceCodeLocation;
@@ -166,7 +171,7 @@ export function check(html) {
     for (const { name } of el.attrs) {
       const [, short] = /^(?:data-)?ag-(.+)$/.exec(name) ?? [];
       if (!short || KNOWN.includes(short)) continue;
-      if (PLANNED.includes(short)) add('error', el, name, `${name} is not available in this version`);
+      if (Object.hasOwn(RECIPES, short)) add('error', el, name, `There is no ${name}`, RECIPES[short]);
       else {
         const near = closestName(short, KNOWN);
         add('error', el, name, `Unknown attribute ${name}`, near ? `Did you mean "ag-${near}"?` : `Available: ${KNOWN.map((k) => `ag-${k}`).join(', ')}`);
@@ -180,6 +185,14 @@ export function check(html) {
   );
   if (uses && !loaded) add('error', null, '', 'The page does not load AglaeaJS', 'Add the contents of aglaea.min.js in a <script>, or load it with src');
 
+  const ids = new Map();
+  for (const el of elements) {
+    const id = attr(el, 'id');
+    if (id === undefined) continue;
+    if (ids.has(id)) add('error', el, 'id', `The id "${id}" is used more than once`);
+    else ids.set(id, el);
+  }
+
   const radios = new Map();
   each('var', (el, raw, attribute) => {
     const name = raw.trim();
@@ -187,11 +200,12 @@ export function check(html) {
     const control = readControl(el);
     controls.set(name, [...(controls.get(name) ?? []), el]);
     if (control.kind === 'radio') {
-      const group = radios.get(name) ?? { el, attribute, checked: false };
+      const group = radios.get(name) ?? { value: own(el, 'type')?.value === 'number' ? NaN : '' };
+      if (!radios.has(name)) choices.set(name, [group.value]);
       radios.set(name, group);
-      group.checked ||= control.checked;
-      choices.set(name, [...(choices.get(name) ?? []), control.value]);
-      if (!control.checked) return;
+      if (control.checked) group.value = control.value;
+      choices.get(name).push(control.value);
+      return;
     }
     if (control.options) choices.set(name, control.options);
     if (typeof control.value === 'number' && Number.isNaN(control.value)) {
@@ -199,9 +213,90 @@ export function check(html) {
     }
     state.declare(name, control.value);
   });
-  for (const [name, { el, attribute, checked }] of radios) {
-    if (!checked) add('error', el, attribute, `No radio button for "${name}" is selected`, 'Add checked to one of them');
-  }
+  for (const [name, { value }] of radios) state.declare(name, value);
+
+  /** Declares a variable that belongs to the element itself, not to a form control. */
+  const declare = (name, value) => {
+    if (!isName(name)) throw new Error(`"${name}" is not a valid variable name`);
+    if (state.values.has(name)) throw new Error(`"${name}" is declared twice. This attribute already declares it, so remove the other one`);
+    state.declare(name, value);
+  };
+
+  const panelsOf = (el) => {
+    const panels = elementsIn(el);
+    if (panels.length < 2) throw new Error('This needs at least two child elements');
+    return panels;
+  };
+
+  each('tabs', (el, source) => {
+    const panels = panelsOf(el);
+    declare(source.trim(), attr(panels[0], 'id') ?? '');
+    choices.set(source.trim(), panels.map((panel) => attr(panel, 'id')));
+    for (const panel of panels) {
+      const title = attr(panel, 'aria-label') ?? [...walk(panel)].find((node) => /^h[1-6]$/.test(node.tagName));
+      if (!attr(panel, 'id')) add('error', panel, '', 'This tab has no id', 'Add an id; it becomes the value of the variable');
+      if (!title) add('error', panel, '', 'This tab has no title', 'Start it with a heading, or add aria-label');
+    }
+  });
+
+  each('steps', (el, source) => {
+    const panels = panelsOf(el);
+    declare(source.trim(), 1);
+    limits.set(source.trim(), [1, panels.length]);
+  });
+
+  each('table', (el, source, attribute) => {
+    const options = tableOptions(source);
+    const parts = (tag) => elementsIn(el).filter((child) => child.tagName === tag);
+    const rowsOf = (part) => elementsIn(part).filter((row) => row.tagName === 'tr');
+    const [head] = parts('thead');
+    const [body, ...others] = parts('tbody');
+    if (el.tagName !== 'table' || !head || !body || others.length || rowsOf(head).length !== 1) {
+      throw new Error('ag-table needs a <table> with one <thead> row and one <tbody>');
+    }
+    const headers = elementsIn(rowsOf(head)[0]);
+    const rows = rowsOf(body);
+    const merged = [...headers, ...rows.flatMap(elementsIn)].find((cell) => attr(cell, 'colspan') ?? attr(cell, 'rowspan'));
+    if (merged) throw new Error('ag-table does not support merged cells');
+    for (const row of rows) {
+      const { length } = elementsIn(row);
+      if (length !== headers.length) add('error', row, '', `This row has ${length} cells, but the table has ${headers.length} columns`);
+    }
+    headers.forEach((header, column) => {
+      const cells = rows.map((row) => elementsIn(row)[column]).filter(Boolean);
+      const filter = own(header, 'filter');
+      if (filter) {
+        try {
+          declare(filter.value.trim(), '');
+          choices.set(filter.value.trim(), ['', ...cells.map((cell) => squash(textOf(cell)))]);
+        } catch (error) {
+          add('error', header, filter.name, `${filter.name}: ${error.message}`);
+        }
+      }
+      if (!options.includes('sort')) return;
+      const texts = cells.map((cell) => own(cell, 'value')?.value ?? squash(textOf(cell)));
+      const filled = texts.filter((text) => !isBlank(text));
+      const title = squash(textOf(header));
+      if (asNumbers(texts) || !filled.length) return;
+      if (filled.some((text) => /^\d{1,2}[/.]\d{1,2}([/.]\d{2,4})?$/.test(text))) {
+        add('warning', header, '', `The dates in "${title}" would sort as text`, 'Add ag-value="YYYY-MM-DD" to each cell');
+      } else if (filled.every((text) => /^[^\d]{0,4}[-−]?[\d,.]+\s*\D{0,6}$/.test(text))) {
+        add('warning', header, '', `The numbers in "${title}" use different units and would sort as text`, 'Add ag-value to each cell with the number in one unit');
+      }
+    });
+    if (!options.length && !headers.some((header) => own(header, 'filter'))) {
+      add('warning', el, attribute, `${attribute} is empty, so it does nothing`, 'Use "sort", "search" or both, or add ag-filter to a <th>');
+    }
+  });
+
+  each('filter', (el, source, attribute) => {
+    const table = closest(el, (node) => node.tagName === 'table');
+    if (el.tagName !== 'th' || !table || !own(table, 'table')) throw new Error(`${attribute} only works on a <th> inside a table with ag-table`);
+  });
+  each('value', (el, source, attribute) => {
+    const table = closest(el, (node) => node.tagName === 'table');
+    if (!['td', 'th'].includes(el.tagName) || !table || !own(table, 'table')) throw new Error(`${attribute} only works on a cell inside a table with ag-table`);
+  });
 
   each('let', (el, source) => parseAssignments(source).forEach(({ name, tree }) => state.derive(name, tree)));
   each('let', (el, source) => {
@@ -261,7 +356,12 @@ export function check(html) {
   });
 
   const needsButton = (el, attribute) => {
-    if (el.tagName !== 'button') add('error', el, attribute, `${attribute} only works on a <button>`, 'Use <button> so keyboards can reach it');
+    if (el.tagName === 'button') return;
+    const isPageLink = el.tagName === 'a' && attr(el, 'href')?.startsWith('#');
+    const fix = isPageLink
+      ? `Remove ${attribute}; a link to the id of a tab or step already opens it. For anything else use <button>`
+      : 'Use <button> so keyboards can reach it';
+    add('error', el, attribute, `${attribute} only works on a <button>`, fix);
   };
 
   each('set', (el, source, attribute) => {
@@ -276,8 +376,10 @@ export function check(html) {
         }
         state.set(name, value);
         if (choices.has(name) && !choices.get(name).includes(value)) {
-          throw new Error(`"${name}" has no option "${value}". Options: ${choices.get(name).join(', ')}`);
+          throw new Error(`"${name}" has no option "${value}". Options: ${choices.get(name).filter((option) => option !== '').join(', ')}`);
         }
+        const [first, last] = limits.get(name) ?? [];
+        if (value < first || value > last) throw new Error(`"${name}" goes from ${first} to ${last}, cannot set it to ${value}`);
         const range = controls.get(name)?.find((c) => c.tagName === 'input' && attr(c, 'type') === 'range');
         const min = Number(attr(range ?? el, 'min') ?? 0);
         const max = Number(attr(range ?? el, 'max') ?? 100);
@@ -290,7 +392,13 @@ export function check(html) {
 
   each('copy', (el, source, attribute) => {
     needsButton(el, attribute);
-    source.trim().split(/[\s,]+/).filter(Boolean).forEach(state.get);
+    const names = source.trim().split(/[\s,]+/).filter(Boolean);
+    if (names.some((name) => name.startsWith('#'))) {
+      if (names.length > 1) throw new Error('Copy either one #id or a list of variables');
+      if (!ids.has(names[0].slice(1))) throw new Error(`No element has the id "${names[0].slice(1)}"`);
+      return;
+    }
+    names.forEach(state.get);
     if (!elements.some((node) => node.tagName === 'title' && textOf(node).trim())) {
       add('warning', el, attribute, 'The copied text starts with the page title, but the page has no <title>');
     }
