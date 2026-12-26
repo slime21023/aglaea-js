@@ -10,7 +10,7 @@
 <head>
   <meta charset="utf-8">
   <title>成本評估</title>
-  <script src="aglaea.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.1/dist/aglaea.min.js"></script>
 </head>
 <body>
 <main ag-let="price = plan == 'pro' ? 0.5 : 0.3; cost = users * price">
@@ -33,7 +33,14 @@
 </html>
 ```
 
-寫好並檢查後，用 `npx aglaea-js inline report.html` 把函式庫嵌進同一個檔案。
+## 載入函式庫
+
+- **一般網頁：** 用上面的 jsDelivr 網址，版本要寫完整。[版本頁](https://github.com/slime21023/aglaea-js/releases)有附上 SRI（`integrity`）的標籤可以複製。
+- **離線使用，或放在 Claude artifact 等不允許載入外部腳本的地方：** 寫好並檢查後，把函式庫嵌進同一個檔案。它會取代上面那行 `<script>`。
+
+```sh
+npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html
+```
 
 ## 屬性
 
@@ -53,7 +60,45 @@
 | `ag-filter="team"` | 上述表格的 `th` | 加上篩選選單。變數初始為 `''`，代表全部。 |
 | `ag-value="1536"` | 上述表格的 `td` | 指定排序用的值。同一欄單位不同、使用 `× 10⁻³` 或日期不是 `YYYY-MM-DD` 時才需要。`12.4 ± 0.8 ms` 和 `12.4 (11.6–13.2) ms` 會依主要數值排序，不必加。 |
 
-`ag-*` 都可以改寫成 `data-ag-*`。不要自己寫頁籤按鈕、上一步按鈕、搜尋框或排序箭頭，函式庫會加上，也會處理鍵盤操作、ARIA 角色與列印。`ag-tabs`、`ag-steps`、`ag-filter` 會自己宣告變數，不需要另寫 `ag-var`，也能用在 `ag-set`、`ag-copy` 和算式裡。
+`ag-*` 都可以改寫成 `data-ag-*`。頁籤、步驟按鈕、搜尋框、篩選選單和排序按鈕不必自己寫，函式庫會加上，也會處理鍵盤操作、ARIA 角色與列印。想用自己的標記和 class 時，見「自備控制項」。`ag-tabs`、`ag-steps`、`ag-filter` 會自己宣告變數，不需要另寫 `ag-var`，也能用在 `ag-set`、`ag-copy` 和算式裡。
+
+## 自備控制項
+
+頁面有寫就用你的，沒寫的才由函式庫產生。適合 Tailwind 這類直接在元素上寫 class 的做法。
+
+| 控制項 | 寫法 |
+| --- | --- |
+| 頁籤 | 在 `ag-tabs` 裡直接放一個 `role="tablist"` 的元素，每頁一顆 `<button aria-controls="該頁的id">`，順序和分頁相同。這時分頁可以沒有標題。 |
+| 步驟按鈕 | `ag-set="step = step - 1"` 和 `ag-set="step = step + 1"` 兩顆都要寫，可放在任何位置。到頭尾時會自動加上 `aria-disabled="true"`。 |
+| 搜尋框 | `<input type="search" aria-controls="表格的id">`，表格仍要寫 `ag-table="search"`。 |
+| 篩選 | 用 `select`、radio 或 hidden input 寫 `ag-var="team"`，名稱和 `ag-filter="team"` 相同。值要和儲存格文字一致，`''` 代表全部。 |
+| 列數 | `<output for="表格的id"></output>` |
+
+```html
+<div ag-tabs="plan">
+  <div role="tablist" aria-label="方案" class="flex gap-2">
+    <button aria-controls="basic" class="px-3 py-1 aria-selected:font-bold">基本版</button>
+    <button aria-controls="pro" class="px-3 py-1 aria-selected:font-bold">專業版</button>
+  </div>
+  <section id="basic">每月 300 元。</section>
+  <section id="pro">每月 500 元。</section>
+</div>
+
+<ol ag-steps="step"><li>接收</li><li>處理</li><li>回應</li></ol>
+<button ag-set="step = step - 1" class="aria-disabled:opacity-50">上一步</button>
+<output ag-text="step">1</output> / 3
+<button ag-set="step = step + 1" class="aria-disabled:opacity-50">下一步</button>
+
+<label>搜尋 <input type="search" aria-controls="orders" class="rounded border"></label>
+<label>團隊 <select ag-var="team"><option value="">全部</option><option>訂單</option><option>搜尋</option></select></label>
+<output for="orders"></output>
+<table id="orders" ag-table="sort search">
+  <thead><tr><th>端點</th><th ag-filter="team">團隊</th></tr></thead>
+  <tbody><tr><td>/orders</td><td>訂單</td></tr><tr><td>/search</td><td>搜尋</td></tr></tbody>
+</table>
+```
+
+不要自己加 `role="tab"`、`aria-selected` 或按鍵處理，函式庫會補上。列印時會隱藏自備的頁籤、步驟按鈕和搜尋框。
 
 ## 算式
 
@@ -195,7 +240,7 @@
 ## 完成後檢查
 
 ```sh
-npx aglaea-js check report.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.1 check report.html
 ```
 
 依照每則訊息的 `fix` 修正，直到顯示 `0 errors, 0 warnings`。檢查工具會找出失效的頁內連結，但不會判斷證據是否真的支持主張。交付前請逐一對照每項主張引用的數字、單位和條件，不一致就修正報告。

@@ -446,3 +446,80 @@ test('the row count leaves out rows hidden by ag-show', async () => {
   await shows(page, '#small', true);
   assert.equal(await text(), '3/3');
 });
+
+const OWN = `<div ag-tabs="view"><div role="tablist" aria-label="Views" class="mine"><button class="t" aria-controls="one"><b>1</b> One</button><button class="t" aria-controls="two" id="my-tab">Two</button></div>
+    <section id="one"><h2>First</h2></section><section id="two"><p id="deep">Deep</p></section></div>
+  <a href="#two">To two</a>
+  <ol ag-steps="step"><li>a</li><li>b</li><li>c</li></ol>
+  <button ag-set="step = step - 1">Back</button> <output id="at" ag-text="step">1</output> <button ag-set="step = step + 1">Forward</button>
+  <label id="find">Find <input type="search" aria-controls="people"></label>
+  <select ag-var="team" aria-label="Team"><option value="">Everyone</option><option>X</option><option>Y</option></select>
+  <output for="people"></output> <a href="#row-c">Row c</a>
+  <table id="people" ag-table="sort search"><thead><tr><th>Name</th><th ag-filter="team">Team</th></tr></thead>
+    <tbody><tr><td>a</td><td>X</td></tr><tr><td>b</td><td>Y</td></tr><tr id="row-c"><td>c</td><td>Y</td></tr></tbody></table>`;
+
+test('uses the tabs, step buttons, search and filter that the page wrote', async () => {
+  assert.deepEqual(check(wrap(OWN)), []);
+  const { page, logs } = await open(wrap(OWN));
+  assert.equal(await page.locator('[aglaea-ui]').count(), 0);
+
+  const selected = page.getByRole('tab', { selected: true });
+  assert.equal(await selected.textContent(), '1 One');
+  assert.equal(await page.getByRole('tablist', { name: 'Views' }).getAttribute('class'), 'mine');
+  await selected.focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await selected.getAttribute('id'), 'my-tab');
+  assert.equal(await page.locator('#two').getAttribute('aria-labelledby'), 'my-tab');
+  assert.equal(new URL(page.url()).hash, '#two');
+  await shows(page, '#one h2', false);
+  await page.getByRole('tab', { name: 'One' }).click();
+  await page.getByRole('link', { name: 'To two' }).click();
+  await shows(page, '#deep', true);
+
+  const [back, forward] = [page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: 'Forward' })];
+  assert.equal(await back.getAttribute('aria-disabled'), 'true');
+  await back.click({ force: true });
+  await forward.click();
+  await forward.click();
+  await forward.click({ force: true });
+  assert.equal(await page.locator('#at').textContent(), '3');
+  assert.equal(await forward.getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.locator('li:visible').textContent(), 'c');
+
+  const count = page.locator('output[for]');
+  const names = () => page.locator('tbody tr:visible td:first-child').allTextContents();
+  assert.equal(await count.textContent(), '3 of 3 rows');
+  await page.getByLabel('Team').selectOption('Y');
+  assert.deepEqual(await names(), ['b', 'c']);
+  await page.getByRole('searchbox').fill('b');
+  assert.deepEqual(await names(), ['b']);
+  assert.equal(await count.textContent(), '1 of 3 rows');
+  await page.getByRole('link', { name: 'Row c' }).click();
+  await page.locator('#row-c').waitFor();
+  assert.equal(await page.getByRole('searchbox').inputValue(), '');
+
+  await page.emulateMedia({ media: 'print' });
+  for (const hidden of [page.locator('.mine'), page.locator('#find'), forward]) assert.equal(await hidden.isVisible(), false);
+  assert.equal(await page.locator('li:visible').count(), 3);
+  assert.deepEqual(logs, []);
+});
+
+test('adds only the controls the page left out', async () => {
+  const { page, logs } = await open(wrap(`<ol ag-steps="step"><li>a</li><li>b</li></ol><button ag-set="step = step + 1">Only forward</button>
+    <input type="search" aria-label="Find" aria-controls="t"><table id="t" ag-table="search"><thead><tr><th ag-filter="team">Team</th></tr></thead><tbody><tr><td>X</td></tr><tr><td>Y</td></tr></tbody></table>`));
+  assert.deepEqual(await page.locator('[aglaea-ui]').evaluateAll((all) => all.map((el) => el.getAttribute('aglaea-ui'))), ['steps', 'table']);
+  assert.equal(await page.getByRole('searchbox').count(), 1);
+  await page.getByRole('button', { name: 'Only forward' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Only forward' }).getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.getByRole('button', { name: 'Next' }).getAttribute('aria-disabled'), 'true');
+  await page.getByLabel('Team').selectOption('Y');
+  assert.equal(await page.locator('tbody tr:visible').count(), 1);
+  assert.deepEqual(logs, []);
+});
+
+test('keeps every tab readable when the page wrote the wrong tab buttons', async () => {
+  const { page } = await open(wrap(OWN.replace('aria-controls="two"', 'aria-controls="too"')));
+  assert.equal(await page.locator('#one').isVisible(), true);
+  assert.equal(await page.locator('#two').isVisible(), true);
+  assert.match(await page.locator('[ag-tabs]').getAttribute('aglaea-error'), /one <button aria-controls/);
+});
