@@ -1,10 +1,10 @@
 import { asNumbers, isBlank, squash, tableOptions } from './cells.js';
 import { isName } from './expr.js';
-import { make, onOpen } from './panels.js';
+import { make, onOpen, screenOnly } from './panels.js';
 
 const fold = (text) => squash(text).normalize('NFKC').toLowerCase();
 
-export function bindTable(table, source, { state, get, set, live, labels, attribute, words }) {
+export function bindTable(table, source, { state, get, set, live, labels, attribute, controls, words }) {
   const options = tableOptions(source);
   const [body, ...others] = table.tBodies ?? [];
   const heads = [...(table.tHead?.rows ?? [])];
@@ -25,10 +25,17 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
     return control;
   };
 
+  // The page may write any of these controls itself. Only the missing ones are made.
+  const own = (selector) => table.id && document.querySelector(selector.replace('ID', () => CSS.escape(table.id)));
+
   let search;
   if (options.includes('search')) {
-    search = field(words.search, make('input', '', { type: 'search' }));
+    search = own('input[aria-controls~=ID]');
+    if (search) [search, ...search.labels].forEach(screenOnly);
+    else search = field(words.search, make('input', '', { type: 'search' }));
     search.addEventListener('input', update);
+    // Browsers may restore what was typed after reload or back navigation.
+    controls.push(update);
   }
 
   const filters = headers.flatMap((header, column) => {
@@ -37,6 +44,8 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
     if (!isName(name)) throw new Error(`"${name}" is not a valid variable name`);
     const collator = new Intl.Collator(lang, { numeric: true });
     const values = [...new Set(rows.map((row) => cellText(row, column)))].filter(Boolean).sort(collator.compare);
+    const written = [...document.querySelectorAll('[ag-var],[data-ag-var]')].some((el) => attribute(el, 'var').trim() === name);
+    if (written) return [{ name, column, values }];
     state.declare(name, '');
     labels.set(name, squash(header.textContent));
     const select = field(squash(header.textContent), make('select'));
@@ -45,7 +54,8 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
     return [{ name, column, values, select }];
   });
 
-  const count = make('span', '', { role: 'status' });
+  const ownCount = own('output[for~=ID]');
+  const count = ownCount || make('span', '', { role: 'status' });
 
   function update() {
     const needle = search ? fold(search.value) : '';
@@ -98,20 +108,23 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
   for (const row of rows) {
     onOpen(row, () => {
       if (!row.hasAttribute('aglaea-filtered')) return;
-      if (search) search.value = '';
+      if (search) {
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
+      }
       for (const { name } of filters) set(name, '');
       update();
     });
   }
 
   if (search || filters.length) {
-    bar.append(count);
-    table.before(bar);
+    if (!ownCount) bar.append(count);
+    if (bar.firstChild) table.before(bar);
     live(table, 'table', () => {
       for (const { name, values, select } of filters) {
         const value = get(name);
         if (value && !values.includes(value)) throw new Error(`"${name}" has no value "${value}" to filter by`);
-        select.value = value;
+        if (select) select.value = value;
       }
       update();
     });

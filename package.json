@@ -1,13 +1,26 @@
 {
   "name": "aglaea-js",
-  "version": "0.2.0",
+  "version": "0.3.0-beta.1",
   "description": "Attribute-driven interactivity for single-file HTML reports and notes written by agents.",
   "license": "MIT",
   "type": "module",
-  "repository": { "type": "git", "url": "git+https://github.com/slime21023/aglaea-js.git" },
-  "engines": { "node": ">=20" },
-  "bin": { "aglaea-js": "bin/aglaea-js.js" },
-  "files": ["bin", "dist", "src", "docs", "examples"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/slime21023/aglaea-js.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "aglaea-js": "bin/aglaea-js.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src",
+    "docs",
+    "examples"
+  ],
   "unpkg": "dist/aglaea.min.js",
   "jsdelivr": "dist/aglaea.min.js",
   "scripts": {
@@ -16,6 +29,11 @@
     "test:browser": "npm run build && node --test test/browser/*.test.js",
     "prepack": "npm run build"
   },
-  "dependencies": { "parse5": "^8.1.1" },
-  "devDependencies": { "esbuild": "^0.28.2", "playwright": "1.63.0" }
+  "dependencies": {
+    "parse5": "^8.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "1.63.0"
+  }
 }

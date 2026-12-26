@@ -94,6 +94,31 @@ test('checks tabs and steps', () => {
   only(`<input type="hidden" ag-var="plan" value="a">${TABS}`, /already declares it/);
 });
 
+test('checks controls the page wrote itself', () => {
+  const own = (list, body = '') => `<div ag-tabs="plan">${list}<section id="a">A</section><section id="b">B</section></div>${body}`;
+  const list = '<div role="tablist"><button aria-controls="a">A</button><button aria-controls="b">B</button></div>';
+  assert.deepEqual(messages(own(list)), []);
+  only(own(list.replace('<button aria-controls="b">B</button>', '')), /one <button aria-controls="id"> for each tab.*in order: <button aria-controls="a"> <button aria-controls="b">/);
+  only(`${list}${TABS}`, /outside the element with ag-tabs.*direct child/);
+  only('<p id="orders"></p><button aria-controls="order">x</button>', /names "order".*Did you mean "orders"/);
+
+  assert.deepEqual(messages(`${STEPS}<button ag-set="step = step - 1">Back</button><button ag-set="step = step + 1">Next</button>`), []);
+  only(`${STEPS}<button ag-set="step = 0">x</button>`, /goes from 1 to 2, cannot set it to 0/);
+
+  const named = (options) => table(ROWS, options).replace('<table', '<table id="t"');
+  const search = '<input type="search" aria-controls="t">';
+  assert.deepEqual(messages(`${search}${named('search')}`), []);
+  only(`${search}${named('sort')}`, /does not include "search"/);
+
+  const team = (...options) => `<select ag-var="team">${options.map((o) => `<option value="${o}">${o}</option>`).join('')}</select>${table(ROWS)}`;
+  assert.deepEqual(messages(`${team('', 'X', 'Y')}<button ag-set="team = 'X'">x</button>`), []);
+  assert.deepEqual(messages(`<input type="hidden" ag-var="team" value=""><button ag-set="team = 'X'">x</button>${table(ROWS)}`), []);
+  assert.deepEqual(messages(`<input type="radio" ag-var="team" value="X">${table(ROWS)}`), []);
+  only(team('', 'Z'), /offers "Z", which is not in this column\. Values: X, Y/);
+  only(team('X', 'Y'), /cannot show every row/);
+  only(`<input ag-var="team">${table(ROWS)}`, /must be a select, radio buttons or a hidden input/);
+});
+
 test('checks tables', () => {
   assert.deepEqual(messages(`${table(ROWS, 'sort search')}<button ag-set="team = 'X'">x</button><button ag-copy="team">c</button>`), []);
   only(`${table(ROWS)}<button ag-set="team = 'Z'">x</button>`, /no option "Z"/);
@@ -137,4 +162,14 @@ test('accepts every example in the agent guide', () => {
   assert.deepEqual(check(full), []);
   assert.ok(recipes.length >= 4);
   for (const recipe of recipes) assert.deepEqual(messages(recipe), [], recipe);
+});
+
+test('the documents name the current version', () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+  const { version } = JSON.parse(read('package.json'));
+  for (const path of ['README.md', 'docs/agent-guide.md']) {
+    const named = [...read(path).matchAll(/aglaea-js[@#]v([\w.-]+)/g)].map(([, found]) => found);
+    assert.ok(named.length >= 3, path);
+    assert.deepEqual([...new Set(named)], [version], path);
+  }
 });

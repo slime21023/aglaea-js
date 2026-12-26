@@ -1,6 +1,6 @@
 import { parse } from 'parse5';
 import { asNumbers, isBlank, squash, tableOptions } from './cells.js';
-import { evaluate, isName, parseAssignments, parseAttributes, parseExpression } from './expr.js';
+import { evaluate, isName, moveOf, parseAssignments, parseAttributes, parseExpression } from './expr.js';
 import { formatValue, parseFormat, plain } from './format.js';
 import { createState } from './state.js';
 
@@ -208,6 +208,14 @@ export function check(html) {
     }
   }
 
+  for (const el of elements) {
+    for (const id of (attr(el, 'aria-controls') ?? '').split(/\s+/).filter(Boolean)) {
+      if (ids.has(id)) continue;
+      const near = closestName(id, ids.keys());
+      add('error', el, 'aria-controls', `aria-controls names "${id}", but no element has that id`, near && `Did you mean "${near}"?`);
+    }
+  }
+
   const radios = new Map();
   each('var', (el, raw, attribute) => {
     const name = raw.trim();
@@ -237,22 +245,44 @@ export function check(html) {
     state.declare(name, value);
   };
 
-  const panelsOf = (el) => {
-    const panels = elementsIn(el);
+  const panelsOf = (el, own) => {
+    const panels = elementsIn(el).filter((child) => child !== own);
     if (panels.length < 2) throw new Error('This needs at least two child elements');
     return panels;
   };
 
+  const isTablist = (el) => attr(el, 'role') === 'tablist';
+  const tabsIn = (list) => [...walk(list)].filter((el) => el.tagName === 'button');
+
   each('tabs', (el, source) => {
-    const panels = panelsOf(el);
+    const list = elementsIn(el).find(isTablist);
+    const panels = panelsOf(el, list);
     declare(source.trim(), attr(panels[0], 'id') ?? '');
     choices.set(source.trim(), panels.map((panel) => attr(panel, 'id')));
     for (const panel of panels) {
       const title = attr(panel, 'aria-label') ?? [...walk(panel)].find((node) => /^h[1-6]$/.test(node.tagName));
       if (!attr(panel, 'id')) add('error', panel, '', 'This tab has no id', 'Add an id; it becomes the value of the variable');
-      if (!title) add('error', panel, '', 'This tab has no title', 'Start it with a heading, or add aria-label');
+      if (!title && !list) add('error', panel, '', 'This tab has no title', 'Start it with a heading, or add aria-label');
     }
   });
+
+  each('tabs', (el) => {
+    const list = elementsIn(el).find(isTablist);
+    if (!list) return;
+    const wanted = panelsOf(el, list).map((panel) => attr(panel, 'id'));
+    const found = tabsIn(list).map((tab) => attr(tab, 'aria-controls'));
+    if (wanted.includes(undefined) || (found.length === wanted.length && found.every((id, i) => id === wanted[i]))) return;
+    const fix = `Write these in order: ${wanted.map((id) => `<button aria-controls="${id}">`).join(' ')}`;
+    add('error', list, '', 'The tablist needs one <button aria-controls="id"> for each tab, in the same order', fix);
+  });
+  for (const list of elements.filter(isTablist)) {
+    if (own(list.parentNode, 'tabs')) continue;
+    const lost = tabsIn(list).some((tab) => {
+      const panel = ids.get(attr(tab, 'aria-controls'));
+      return panel && own(panel.parentNode, 'tabs');
+    });
+    if (lost) add('error', list, '', 'This tablist is outside the element with ag-tabs, so its buttons do nothing', 'Make it a direct child of that element');
+  }
 
   each('steps', (el, source) => {
     const panels = panelsOf(el);
@@ -260,8 +290,21 @@ export function check(html) {
     limits.set(source.trim(), [1, panels.length]);
   });
 
+  /** Checks a control the page wrote for ag-filter. Its values must be ones the column has. */
+  const checkFilterControl = (name, values) => {
+    const typed = controls.get(name).some((el) => el.tagName === 'textarea' || (el.tagName === 'input' && !/^(radio|hidden)$/i.test(attr(el, 'type') ?? '')));
+    if (typed || typeof state.get(name) !== 'string') throw new Error(`The control for "${name}" must be a select, radio buttons or a hidden input that holds text`);
+    const offered = choices.get(name) ?? [state.get(name)];
+    const wrong = offered.find((value) => !values.includes(value));
+    if (wrong !== undefined) throw new Error(`The control for "${name}" offers "${wrong}", which is not in this column. Values: ${[...new Set(values)].filter(Boolean).join(', ')}`);
+    if (choices.has(name) && !offered.includes('')) throw new Error(`The control for "${name}" cannot show every row. Add an option with value=""`);
+    if (!choices.has(name)) choices.set(name, values);
+  };
+
   each('table', (el, source, attribute) => {
     const options = tableOptions(source);
+    const search = attr(el, 'id') && elements.find((node) => node.tagName === 'input' && attr(node, 'aria-controls')?.split(/\s+/).includes(attr(el, 'id')));
+    if (search && !options.includes('search')) add('error', search, 'aria-controls', `This input does nothing, because ${attribute} does not include "search"`, `Add "search" to ${attribute}`);
     const parts = (tag) => elementsIn(el).filter((child) => child.tagName === tag);
     const rowsOf = (part) => elementsIn(part).filter((row) => row.tagName === 'tr');
     const [head] = parts('thead');
@@ -282,8 +325,13 @@ export function check(html) {
       const filter = own(header, 'filter');
       if (filter) {
         try {
-          declare(filter.value.trim(), '');
-          choices.set(filter.value.trim(), ['', ...cells.map((cell) => squash(textOf(cell)))]);
+          const name = filter.value.trim();
+          const values = ['', ...cells.map((cell) => squash(textOf(cell)))];
+          if (controls.has(name)) checkFilterControl(name, values);
+          else {
+            declare(name, '');
+            choices.set(name, values);
+          }
         } catch (error) {
           add('error', header, filter.name, `${filter.name}: ${error.message}`);
         }
@@ -396,7 +444,8 @@ export function check(html) {
           throw new Error(`"${name}" has no option "${value}". Options: ${choices.get(name).filter((option) => option !== '').join(', ')}`);
         }
         const [first, last] = limits.get(name) ?? [];
-        if (value < first || value > last) throw new Error(`"${name}" goes from ${first} to ${last}, cannot set it to ${value}`);
+        // Buttons that move by a number of steps stop at both ends by themselves.
+        if ((value < first || value > last) && !moveOf(source, name)) throw new Error(`"${name}" goes from ${first} to ${last}, cannot set it to ${value}`);
         const range = controls.get(name)?.find((c) => c.tagName === 'input' && attr(c, 'type') === 'range');
         const min = Number(attr(range ?? el, 'min') ?? 0);
         const max = Number(attr(range ?? el, 'max') ?? 100);

@@ -35,6 +35,7 @@
 /* On paper nothing can be opened, so show every panel, note and answer. */
 @media print {
   [aglaea-ui],
+  [aglaea-screen],
   [ag-copy],
   [data-ag-copy] {
     display: none !important;

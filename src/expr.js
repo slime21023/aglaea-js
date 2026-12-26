@@ -148,6 +148,16 @@ export function parseAssignments(source) {
   return list.length ? list : fail('Expected "name = expression", got nothing');
 }
 
+/** How far an ag-set moves a step variable, such as 1 for `step = step + 1`. Returns 0 for anything else. */
+export function moveOf(source, name) {
+  for (const { name: target, tree } of parseAssignments(source)) {
+    const [from, by] = tree.args ?? [];
+    if (target !== name || from?.name !== name || by?.type !== 'value' || !/^[+-]$/.test(tree.op)) continue;
+    return tree.op === '+' ? by.value : -by.value;
+  }
+  return 0;
+}
+
 const BLOCKED = /^(on|(data-)?ag-|(xlink:)?href$|src|style$|(form)?action$|data$|poster$|ping$|background$|content$|http-equiv$)/i;
 
 /** Parses `attribute: expression; ...`, as used by ag-attr. */

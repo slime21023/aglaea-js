@@ -215,6 +215,7 @@ function bindAttributes(el, source) {
 function asButton(el, binding, action) {
   if (el.tagName === 'BUTTON' && !el.hasAttribute('type')) el.type = 'button';
   el.addEventListener('click', async () => {
+    if (el.getAttribute('aria-disabled') === 'true') return;
     try {
       await action();
       report(el, binding);
@@ -280,7 +281,7 @@ function start() {
   each('var', (el, name) => bindControl(el, name.trim()));
   // Before ag-table, which counts the rows that are left.
   each('show', bindShow);
-  const tools = { state, get, set, live, labels, attribute, words: words(document.documentElement.lang) };
+  const tools = { state, get, set, live, labels, attribute, controls, words: words(document.documentElement.lang) };
   each('tabs', (el, source) => bindPanels(el, source, tools));
   each('steps', (el, source) => bindSteps(el, source, tools));
   each('table', (el, source) => bindTable(el, source, tools));

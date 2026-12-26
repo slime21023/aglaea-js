@@ -1,4 +1,4 @@
-import { isName } from './expr.js';
+import { isName, moveOf } from './expr.js';
 
 /** Creates an element with properties and attributes. */
 export function make(tag, text, attributes = {}) {
@@ -9,10 +9,13 @@ export function make(tag, text, attributes = {}) {
   return el;
 }
 
-function prepare(el, source) {
+/** Marks a control the page wrote itself, which like the library's own ones is no use on paper. */
+export const screenOnly = (el) => el.setAttribute('aglaea-screen', '');
+
+function prepare(el, source, own) {
   const name = source.trim();
   if (!isName(name)) throw new Error(`"${name}" is not a valid variable name`);
-  const panels = [...el.children];
+  const panels = [...el.children].filter((child) => child !== own);
   if (panels.length < 2) throw new Error('This needs at least two child elements');
   return { name, panels };
 }
@@ -45,32 +48,41 @@ function remember(id) {
 }
 
 export function bindPanels(el, source, { state, get, set, live, labels }) {
-  const { name, panels } = prepare(el, source);
-  const titles = panels.map((panel) => {
+  // The page may write the tab buttons itself. Otherwise they are made from the headings.
+  const own = [...el.children].find((child) => child.getAttribute('role') === 'tablist');
+  const { name, panels } = prepare(el, source, own);
+  const buttons = own && [...own.querySelectorAll('button')];
+  if (own && (buttons.length !== panels.length || panels.some((panel, i) => buttons[i].getAttribute('aria-controls') !== panel.id))) {
+    throw new Error('The tablist needs one <button aria-controls="id"> for each tab, in the same order');
+  }
+  const titles = panels.map((panel, i) => {
     const heading = panel.querySelector('h1,h2,h3,h4,h5,h6');
-    const title = panel.getAttribute('aria-label') ?? heading?.textContent.trim();
-    if (!panel.id || !title) throw new Error('Each tab needs an id and a heading or aria-label');
+    const title = own ? buttons[i].textContent.trim() : (panel.getAttribute('aria-label') ?? heading?.textContent.trim());
+    if (!panel.id || (!own && !title)) throw new Error('Each tab needs an id and a heading or aria-label');
     // The tab already shows this heading, so mark it for pages that want to hide it on screen.
     if (heading === panel.firstElementChild && heading?.textContent.trim() === title) heading.setAttribute('aglaea-title', '');
     return title;
   });
   state.declare(name, panels[0].id);
-  labels.set(name, el.getAttribute('aria-label'));
+  const label = el.getAttribute('aria-label') ?? own?.getAttribute('aria-label');
+  labels.set(name, label);
 
   const choose = (i) => {
     set(name, panels[i].id);
     remember(panels[i].id);
   };
-  const list = make('div', '', { role: 'tablist', 'aglaea-ui': 'tabs' });
-  if (el.hasAttribute('aria-label')) list.setAttribute('aria-label', el.getAttribute('aria-label'));
+  const list = own ?? make('div', '', { role: 'tablist', 'aglaea-ui': 'tabs' });
+  if (label) list.setAttribute('aria-label', label);
   const tabs = panels.map((panel, i) => {
-    const tab = make('button', titles[i], { role: 'tab', id: `${panel.id}-tab`, 'aria-controls': panel.id });
+    const tab = own ? buttons[i] : make('button', titles[i], { 'aria-controls': panel.id });
+    tab.type = 'button';
+    tab.setAttribute('role', 'tab');
+    tab.id ||= `${panel.id}-tab`;
     tab.addEventListener('click', () => choose(i));
     panel.setAttribute('role', 'tabpanel');
     panel.setAttribute('aria-labelledby', tab.id);
     return tab;
   });
-  list.append(...tabs.flatMap((tab) => [tab, ' ']));
   list.addEventListener('keydown', ({ key }) => {
     const now = panels.findIndex((panel) => panel.id === get(name));
     const last = tabs.length - 1;
@@ -79,7 +91,11 @@ export function bindPanels(el, source, { state, get, set, live, labels }) {
     choose(to);
     tabs[to].focus();
   });
-  el.prepend(list);
+  if (own) screenOnly(own);
+  else {
+    list.append(...tabs.flatMap((tab) => [tab, ' ']));
+    el.prepend(list);
+  }
   const findable = new Set(panels.filter((panel) => searchable(panel, () => set(name, panel.id))));
   let shown;
 
@@ -110,7 +126,19 @@ export function bindPanels(el, source, { state, get, set, live, labels }) {
   });
 }
 
-export function bindSteps(el, source, { state, get, set, live, labels, words }) {
+/** Finds the page's own buttons for moving between steps, such as ag-set="step = step + 1". */
+function ownMoves(name, attribute) {
+  return [...document.querySelectorAll('button[ag-set],button[data-ag-set]')].flatMap((button) => {
+    try {
+      const by = moveOf(attribute(button, 'set'), name);
+      return by ? { button, by } : [];
+    } catch {
+      return []; // ag-set reports its own mistakes.
+    }
+  });
+}
+
+export function bindSteps(el, source, { state, get, set, live, labels, attribute, words }) {
   const { name, panels } = prepare(el, source);
   state.declare(name, 1);
   labels.set(name, el.getAttribute('aria-label'));
@@ -124,10 +152,16 @@ export function bindSteps(el, source, { state, get, set, live, labels, words }) 
     });
     return button;
   };
-  const back = move(words.previous, -1);
-  const next = move(words.next, 1);
-  bar.append(back, ' ', count, ' ', next);
-  el.after(bar);
+  const moves = ownMoves(name, attribute);
+  moves.forEach(({ button }) => screenOnly(button));
+  // A page that can go both ways needs no more buttons.
+  if (!moves.some(({ by }) => by < 0) || !moves.some(({ by }) => by > 0)) {
+    const back = move(words.previous, -1);
+    const next = move(words.next, 1);
+    moves.push({ button: back, by: -1 }, { button: next, by: 1 });
+    bar.append(back, ' ', count, ' ', next);
+    el.after(bar);
+  }
 
   // Hidden items do not count, so number the list items explicitly.
   if (el.tagName === 'OL') panels.forEach((panel, i) => (panel.value = i + 1));
@@ -138,8 +172,7 @@ export function bindSteps(el, source, { state, get, set, live, labels, words }) 
     show(panels, (_, i) => i + 1 === value);
     count.textContent = `${value} / ${panels.length}`;
     // aria-disabled keeps keyboard focus on the button at either end.
-    back.setAttribute('aria-disabled', value === 1);
-    next.setAttribute('aria-disabled', value === panels.length);
+    for (const { button, by } of moves) button.setAttribute('aria-disabled', !panels[value + by - 1]);
   });
   panels.forEach((panel, i) => onOpen(panel, () => set(name, i + 1)));
 }
