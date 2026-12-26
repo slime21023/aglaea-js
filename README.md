@@ -25,13 +25,11 @@
 | --- | --- |
 | 變數與顯示 | `ag-var`、`ag-let`、`ag-text`、`ag-show`、`ag-attr`、`ag-set` |
 | 文件 | `ag-tabs`、`ag-steps`、`ag-table`、`ag-copy` |
-| 主張 | `ag-claim`，只供檢查與樣式選取，沒有互動 |
 
 列印時會展開所有分頁、步驟、註解與 `<details>`，並隱藏複製按鈕。註解、自測與逐項審核不需要專用屬性，寫法範本在使用說明裡。
 
 ```sh
 aglaea-js check report.html    # 檢查
-aglaea-js claims report.html   # 把每項主張和證據並列，供人或 agent 對照
 aglaea-js inline report.html   # 把函式庫嵌進報告
 ```
 

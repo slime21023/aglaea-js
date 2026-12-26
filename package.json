@@ -7,7 +7,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/slime21023/aglaea-js.git" },
   "engines": { "node": ">=20" },
   "bin": { "aglaea-js": "bin/aglaea-js.js" },
-  "files": ["bin", "dist", "src", "docs"],
+  "files": ["bin", "dist", "src", "docs", "examples"],
   "unpkg": "dist/aglaea.min.js",
   "jsdelivr": "dist/aglaea.min.js",
   "scripts": {
