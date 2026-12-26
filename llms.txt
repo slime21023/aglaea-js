@@ -7,7 +7,7 @@ Steps for writing a report:
 1. Read the Reference. It has a complete page to start from and is enough for most reports.
 2. Read another page only when its description below matches what you are making.
 3. Write plain HTML that reads well without scripts, then add the attributes. Use only the attributes and functions in the Reference; expressions are not JavaScript.
-4. Run `npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html` and fix every message until it prints `0 errors, 0 warnings`. If you cannot run commands, go through "Common mistakes" in the Reference instead, and tell the user that the report was not checked.
+4. Run `npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html` and fix every message until it prints `0 errors, 0 warnings`. If you cannot run commands, go through "Common mistakes" in the Reference instead, and tell the user that the report was not checked.
 5. If the report must work offline or in a Claude artifact, run the same command with `inline` in place of `check`.
 
 Links are relative to this file. If you opened it on the web, they start with `https://raw.githubusercontent.com/slime21023/aglaea-js/main/`.
