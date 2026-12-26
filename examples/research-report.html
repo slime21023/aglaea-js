@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>匯出效能實驗：研究報告</title>
+  <style>
+    /* 變數：想換顏色、字型、尺寸，只改這裡 */
+    :root {
+      color-scheme: light dark;
+      --accent: light-dark(#1746d1, #9db4ff);
+      --on-accent: light-dark(#fff, #10131c);
+      --bg: light-dark(#fff, #131417);
+      --ink: light-dark(#16181d, #eceef2);
+      --muted: light-dark(#5a5f6a, #a5abb8);
+      --line: light-dark(#dcdfe5, #363a44);
+      --good: light-dark(#1a6b3c, #7fd69c);
+      --bad: light-dark(#b42318, #ff9b90);
+      --font: system-ui, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      --size: 17px;
+      --gap: 3rem;
+      --width: 42rem;
+      --side: 14rem;
+    }
+
+    /* 版面與文字 */
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0; color: var(--ink); background: var(--bg); font: var(--size)/1.75 var(--font); overflow-wrap: break-word; }
+    main { max-width: calc(var(--width) + var(--side) + 3rem + 40px); margin: auto; padding: clamp(2rem, 6vw, 4.5rem) 20px var(--gap); }
+    section { margin-top: var(--gap); }
+    h1, h2, h3 { margin: 0 0 0.6em; line-height: 1.3; text-wrap: balance; }
+    h1 { font-size: clamp(28px, 4.6vw, 44px); word-break: keep-all; overflow-wrap: anywhere; }
+    h2 { font-size: 1.4em; }
+    h3 { font-size: 1.15em; }
+    a { color: var(--accent); }
+    p, ul, table, aside, figure, fieldset { margin: 0 0 1rem; }
+    .lead { max-width: var(--width); font-size: 1.18em; }
+    .meta { color: var(--muted); font-size: 0.86em; }
+
+    /* 表格 */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 0.7rem 0.8rem 0.7rem 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: baseline; }
+    th:last-child, td:last-child { padding-right: 0; }
+    thead th { border-bottom-color: var(--ink); color: var(--muted); font-size: 0.86em; }
+    .num { text-align: end; font-variant-numeric: tabular-nums; }
+
+    /* 控制項 */
+    button { min-height: 44px; padding: 0.3em 1em; border: 1px solid var(--muted); border-radius: 6px; color: inherit; background: none; font: inherit; cursor: pointer; }
+    .primary { border-color: var(--accent); color: var(--on-accent); background: var(--accent); font-weight: 700; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    input { accent-color: var(--accent); }
+    select { min-height: 44px; padding: 0 0.6em; border: 1px solid var(--muted); border-radius: 6px; color: inherit; background: var(--bg); font: inherit; }
+    fieldset { padding: 0; border: 0; }
+    legend { padding: 0; font-weight: 700; }
+    fieldset label { display: inline-flex; gap: 0.4em; align-items: center; min-height: 44px; margin-inline-end: 1.1em; }
+
+    /* 主張：狀態一定寫成文字，顏色只是輔助 */
+    [ag-claim] { padding: 1.1rem 0 0.2rem; border-top: 1px solid var(--line); }
+    [ag-claim] p { margin-bottom: 0.5rem; }
+    [ag-claim="supported"] .state { color: var(--good); }
+    [ag-claim="refuted"] .state { color: var(--bad); }
+    .state { font-weight: 700; }
+    figure { max-width: var(--width); margin-block: 1rem 1.5rem; }
+    figcaption { margin-top: 0.5rem; color: var(--muted); font-size: 0.86em; }
+    figcaption b { color: var(--ink); }
+    [id] { scroll-margin-top: 64px; }
+    :target:not([role="tabpanel"]) { outline: 3px solid var(--accent); outline-offset: 6px; }
+
+    /* 主題分頁 */
+    [aglaea-ui="table"] { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
+    [role="tablist"] { position: sticky; top: 0; z-index: 1; display: flex; margin-top: var(--gap); overflow-x: auto; border-bottom: 1px solid var(--muted); background: var(--bg); }
+    [role="tab"] { flex: none; min-height: 48px; border: 0; border-bottom: 4px solid transparent; border-radius: 0; }
+    [role="tab"]:focus-visible { outline-offset: -3px; }
+    [role="tab"][aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 700; }
+    [role="tabpanel"] { margin-top: 1rem; }
+    @media screen { [aglaea-title] { display: none; } }
+
+    /* 函式庫產生的排序按鈕 */
+    [aglaea-sort] { all: unset; display: inline-flex; gap: 0.3em; align-items: center; min-height: 44px; margin-block: -0.6rem; white-space: nowrap; cursor: pointer; }
+    [aglaea-sort]:focus-visible { outline: 3px solid var(--accent); }
+    [aglaea-sort]::after { content: "↕"; opacity: 0.5; }
+    [aria-sort="ascending"] > [aglaea-sort]::after { content: "↑"; opacity: 1; }
+    [aria-sort="descending"] > [aglaea-sort]::after { content: "↓"; opacity: 1; }
+
+    /* 參照資訊：旁註、名詞、附錄 */
+    aside { padding-top: 0.5rem; border-top: 2px solid var(--accent); color: var(--muted); font-size: 0.86em; line-height: 1.6; }
+    aside b { display: block; color: var(--ink); }
+    [popovertarget] { min-height: 0; padding: 0; border: 0; border-bottom: 2px dotted var(--accent); border-radius: 0; }
+    [popover] { max-width: min(22rem, 90vw); padding: 1.1em; border: 1px solid var(--muted); border-radius: 6px; color: var(--ink); background: var(--bg); }
+    details { border-block: 1px solid var(--line); }
+    details + details { border-top: 0; }
+    summary { min-height: 44px; align-content: center; font-weight: 700; cursor: pointer; }
+
+    @media (min-width: 900px) {
+      .beside { display: grid; grid-template-columns: minmax(0, var(--width)) minmax(0, var(--side)); column-gap: 3rem; }
+      .beside > * { grid-column: 1; }
+      .beside > aside { grid-column: 2; grid-row: span 3; }
+    }
+    @media print {
+      :root { color-scheme: light; --size: 10.5pt; --gap: 1.4rem; }
+      main { padding: 0; }
+      button:not([popovertarget], [aglaea-sort]) { display: none; }
+      tr, li, aside, figure, article { break-inside: avoid; }
+      h2, h3 { break-after: avoid; }
+    }
+  </style>
+  <script src="../dist/aglaea.min.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>整表掃描拖慢匯出，加索引即可達標</h1>
+    <p class="lead">把握程度高：加索引後，五次重測的 P95 都低於 1,000 ms 目標。快取對匯出沒有幫助。背景工作能否減少客訴，目前還不知道。</p>
+    <p class="meta">匯出效能實驗，範例資料，2026-12-14 至 2026-12-20</p>
+  </header>
+
+  <section>
+    <h2>需要你決定</h2>
+    <fieldset>
+      <legend>匯出加索引</legend>
+      <label><input type="radio" name="index_choice" ag-var="index_choice" value="本週上線"> 本週上線</label>
+      <label><input type="radio" name="index_choice" ag-var="index_choice" value="先補測尖峰流量"> 先補測尖峰流量</label>
+      <label><input type="radio" name="index_choice" ag-var="index_choice" value="不採用"> 不採用</label>
+    </fieldset>
+    <p><button class="primary" ag-copy="index_choice">複製決定給 agent</button></p>
+  </section>
+
+  <section>
+    <h2>四項主張</h2>
+    <table ag-table="sort">
+      <thead><tr><th>主張</th><th ag-filter="area">主題</th><th>狀態</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#claim-index">加索引能讓匯出達標</a></td><td>資料庫</td><td>支持</td></tr>
+        <tr><td><a href="#claim-export-cache">快取能加快匯出</a></td><td>快取</td><td>反對</td></tr>
+        <tr><td><a href="#claim-order-cache">快取能加快訂單查詢</a></td><td>快取</td><td>支持</td></tr>
+        <tr><td><a href="#claim-tickets">背景工作能減少客訴</a></td><td>使用體驗</td><td>尚無定論</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div ag-tabs="topic" aria-label="主題">
+    <section id="database">
+      <h2>資料庫</h2>
+      <article ag-claim="supported" id="claim-index">
+        <h3>加索引能讓匯出達標</h3>
+        <p><span class="state">支持，把握程度高。</span>五次重測都低於目標，差距也遠大於誤差。</p>
+        <p>依據：<a href="#fig-index">表 1</a>。成立條件：訂單在 200 萬筆以內，平日流量。</p>
+      </article>
+      <figure id="fig-index">
+        <table>
+          <thead><tr><th>條件</th><th class="num">P95 延遲</th><th class="num">n</th></tr></thead>
+          <tbody>
+            <tr><td>原本</td><td class="num">9,300 ± 410 ms</td><td class="num">5</td></tr>
+            <tr><td>加索引</td><td class="num">840 ± 35 ms</td><td class="num">5</td></tr>
+          </tbody>
+        </table>
+        <figcaption><b>表 1：加索引後，P95 從 9,300 降到 840 ms。</b>實測，n 是重測次數，± 為標準差。<a href="#claim-index">回到主張</a></figcaption>
+      </figure>
+    </section>
+
+    <section id="cache">
+      <h2>快取</h2>
+      <article ag-claim="refuted" id="claim-export-cache">
+        <h3>快取能加快匯出</h3>
+        <p><span class="state">反對，把握程度中。</span>匯出條件很少重複，命中率只有 3%。</p>
+        <p>依據：<a href="#fig-cache">表 2</a>。成立條件：使用者維持目前的匯出習慣。</p>
+      </article>
+      <article ag-claim="supported" id="claim-order-cache">
+        <h3>快取能加快訂單查詢</h3>
+        <p><span class="state">支持，把握程度中。</span>平均延遲從 620 降到 269 ms，但只測了平日流量。</p>
+        <p>依據：<a href="#fig-cache">表 2</a>。成立條件：流量型態和平日相同。</p>
+      </article>
+      <figure id="fig-cache">
+        <table>
+          <thead><tr><th>請求</th><th class="num">命中率</th><th class="num">原本平均</th><th class="num">加快取平均</th><th class="num">n</th></tr></thead>
+          <tbody>
+            <tr><td>匯出</td><td class="num">3%</td><td class="num">8,950 ± 480 ms</td><td class="num">8,900 ± 520 ms</td><td class="num">3</td></tr>
+            <tr><td>訂單查詢</td><td class="num">61%</td><td class="num">620 ± 40 ms</td><td class="num">269 ± 18 ms</td><td class="num">3</td></tr>
+          </tbody>
+        </table>
+        <figcaption><b>表 2：快取只對訂單查詢有效。</b>實測，n 是重測次數，± 為標準差。<a href="#claim-export-cache">回到主張</a></figcaption>
+      </figure>
+    </section>
+
+    <section id="experience">
+      <h2>使用體驗</h2>
+      <article ag-claim="open" id="claim-tickets">
+        <h3>背景工作能減少客訴</h3>
+        <p><span class="state">尚無定論。</span>還沒有上線數據。</p>
+        <p>需要的證據：上線後兩週的客訴數量，和前兩週比較。</p>
+      </article>
+    </section>
+
+    <section id="method">
+      <h2>限制與方法</h2>
+      <div class="beside">
+        <h3>限制與未解問題</h3>
+        <ul>
+          <li>沒有測試尖峰流量，實際 P95 可能更高。</li>
+          <li>訂單超過 200 萬筆後，索引的效果還沒驗證。</li>
+        </ul>
+        <aside><b>為什麼看 <button popovertarget="p95">P95</button>？</b>平均值會掩蓋最慢的請求，而客訴多半來自最慢的那些。</aside>
+        <h3>方法</h3>
+        <p>每個條件重複執行，每次送出 1,000 個請求並取 P95，再計算各次的平均與標準差。測試資料為 180 萬筆訂單。</p>
+      </div>
+      <div popover id="p95">P95：95% 的請求能在這個時間內完成。</div>
+      <details><summary>測試環境與資料來源</summary>
+        <p>單一節點，8 核心，資料庫為預設設定。延遲取自測試環境的請求記錄，2026-12-20 匯出。</p></details>
+    </section>
+  </div>
+</main>
+</body>
+</html>

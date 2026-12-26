@@ -52,6 +52,7 @@
 | `ag-table="sort search"` | `table` | 排序與搜尋，可只寫需要的。要有一列 `thead` 和一個 `tbody`，不能合併儲存格。空白與「—」永遠排在最後。 |
 | `ag-filter="team"` | 上述表格的 `th` | 加上篩選選單。變數初始為 `''`，代表全部。 |
 | `ag-value="1536"` | 上述表格的 `td` | 指定排序用的值。同一欄單位不同、使用 `× 10⁻³` 或日期不是 `YYYY-MM-DD` 時才需要。`12.4 ± 0.8 ms` 和 `12.4 (11.6–13.2) ms` 會依主要數值排序，不必加。 |
+| `ag-claim="supported"` | 包住一項主張的元素 | 標示主張的狀態：`supported` 支持、`refuted` 反對、`open` 尚無定論。沒有互動，也不改變外觀，只讓檢查工具確認主張有證據，頁面的 CSS 也能選取。 |
 
 `ag-*` 都可以改寫成 `data-ag-*`。不要自己寫頁籤按鈕、上一步按鈕、搜尋框或排序箭頭，函式庫會加上，也會處理鍵盤操作、ARIA 角色與列印。`ag-tabs`、`ag-steps`、`ag-filter` 會自己宣告變數，不需要另寫 `ag-var`，也能用在 `ag-set`、`ag-copy` 和算式裡。
 
@@ -124,18 +125,29 @@
 <button ag-copy="d1 note1">複製審核結果給 agent</button>
 ```
 
-**主題分頁：** 結論放在分頁外面，每頁一個主題，建議 3 到 6 頁。用一般連結從結論連到證據，再連回來。
+**研究報告：** 讀者要能判斷結論有多可信。結論、把握程度和需要決定的事放在最前面，也放在分頁外；接著列出所有主張；最後才是限制、方法與來源。
 
 ```html
-<p id="claim-1">加索引能讓匯出達標，依據是<a href="#fig-1">表 1</a>。</p>
 <div ag-tabs="topic" aria-label="主題">
   <section id="database"><h2>資料庫</h2>
+    <article ag-claim="supported" id="claim-1">
+      <h3>加索引能讓匯出達標</h3>
+      <p><b>支持，把握程度高。</b>五次重測都低於目標。</p>
+      <p>依據：<a href="#fig-1">表 1</a>。成立條件：訂單在 200 萬筆以內。</p>
+    </article>
     <figure id="fig-1"><table><tr><th>加索引後</th><td>840 ± 35 ms</td></tr></table>
-      <figcaption>表 1：實測，n = 5，± 為標準差。<a href="#claim-1">回到結論</a></figcaption></figure>
+      <figcaption><b>表 1：加索引後，匯出降到 840 ms。</b>實測，n = 5，± 為標準差。<a href="#claim-1">回到主張</a></figcaption></figure>
   </section>
-  <section id="method"><h2>方法與來源</h2><p>每個條件重複執行五次。</p></section>
+  <section id="method"><h2>限制與方法</h2><p>沒有測試尖峰流量。每個條件重複執行五次。</p></section>
 </div>
 ```
+
+- 每項主張寫四件事：狀態、為什麼這樣判斷、依據、成立條件。狀態要寫成文字，不能只靠顏色。
+- 把握程度要說明理由，不要自己算分數。還沒有證據就用 `open`，並寫出需要什麼證據。
+- 圖說寫四件事：發現、實測或估算、樣本數、± 的定義。
+- 主題分頁建議 3 到 6 頁，每項主張只放在一頁。主題少或必須依序讀完時，不要用分頁。
+
+完整範例見 `examples/research-report.html`。
 
 **並排比較：** 用 CSS grid，不需要 `ag-*`。
 
@@ -178,7 +190,13 @@
 npx aglaea-js check report.html
 ```
 
-依照每則訊息的 `fix` 修正，直到顯示 `0 errors, 0 warnings`。檢查工具會找出連到不存在 `id` 的頁內連結，但不會判斷證據是否真的支持結論。交付前請逐一對照每個結論引用的數字、單位和條件。
+依照每則訊息的 `fix` 修正，直到顯示 `0 errors, 0 warnings`。檢查工具會找出失效的頁內連結、沒有證據的主張、沒有圖說的證據，以及沒有說明的 ±，但不會判斷證據是否真的支持主張。有 `ag-claim` 時，交付前再執行：
+
+```sh
+npx aglaea-js claims report.html
+```
+
+它會把每項主張和證據的圖說、表格數據並列。逐一對照數字、單位和條件，不一致就修正報告。
 
 ## 連動圖表庫
 
