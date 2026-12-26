@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inline, outside } from '../../src/inline.js';
+import { inline, isTailwindScript, outside } from '../../src/inline.js';
 
 const SCRIPT = '<script src="aglaea.min.js"></script>';
 const reader = (files) => (path) => {
@@ -49,4 +49,9 @@ test('the command finds stylesheets next to the report, not next to the caller',
   } finally {
     rmSync(folder, { recursive: true });
   }
+});
+
+test('recognises the Tailwind script that needs a connection', () => {
+  for (const address of ['https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4', 'https://cdn.tailwindcss.com']) assert.ok(isTailwindScript(address));
+  assert.ok(!isTailwindScript('https://cdn.test/tailwind.css'));
 });

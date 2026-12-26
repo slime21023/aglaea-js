@@ -6,7 +6,7 @@
 
 ## 自備控制項
 
-頁面有寫就用你的，沒寫的才由函式庫產生。適合 Tailwind 這類直接在元素上寫 class 的做法。
+頁面有寫就用你的，沒寫的才由函式庫產生。適合 Tailwind 這類直接在元素上寫 class 的做法。要離線使用 Tailwind，見[離線使用 Tailwind](tools.md#離線使用-tailwind)。
 
 | 控制項 | 寫法 |
 | --- | --- |

@@ -42,7 +42,23 @@ Puts everything into one file, for offline use or for places that block outside 
 
 - **Included:** the library, CSS files next to the report, and local images and fonts used by those CSS files.
 - **Not included:** CSS from other sites, `<img>` images and `@import`. The command lists what is still outside the file.
-- **With Tailwind:** build the CSS first, then run `inline`.
+- **With Tailwind:** follow the steps below first.
+
+### Use Tailwind offline
+
+The Tailwind script from a CDN makes styles in the browser, so it needs a connection. Build a CSS file instead, for Tailwind 4:
+
+1. Next to `report.html`, create `tailwind.css` containing `@import "tailwindcss";`. If the report has a `<style type="text/tailwindcss">`, move its contents there and delete it from the report.
+2. In the report, replace the Tailwind `<script>` with `<link rel="stylesheet" href="report.css">`.
+3. Run these in that folder:
+
+```sh
+npm install tailwindcss @tailwindcss/cli
+npx @tailwindcss/cli -i tailwind.css -o report.css --minify
+npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html -o output.html
+```
+
+Share `output.html`. After changing `report.html`, run the last two commands again.
 
 ## Connect a chart library
 

@@ -237,6 +237,12 @@ export function check(html) {
     state.declare(name, control.value);
   });
   for (const [name, { value }] of radios) state.declare(name, value);
+  for (const [name, list] of controls) {
+    const [, ...others] = list.filter((el) => el.tagName === 'input' && attr(el, 'type')?.toLowerCase() === 'checkbox');
+    for (const el of others) {
+      add('warning', el, own(el, 'var').name, `Another checkbox already uses "${name}", so ticking one ticks both`, 'Give each checkbox its own variable, or use radio buttons to choose one');
+    }
+  }
 
   /** Declares a variable that belongs to the element itself, not to a form control. */
   const declare = (name, value) => {
@@ -373,6 +379,27 @@ export function check(html) {
     }
     for (const { tree } of list) compute(tree);
   });
+
+  // Other tools' ways of using a variable, which the library ignores.
+  const isVariable = (name) => state.values.has(name) || state.derived.has(name);
+  const scripts = elements.filter((el) => el.tagName === 'script').map(textOf).join('\n');
+  for (const el of elements) {
+    for (const { name: event, value } of el.attrs.filter(({ name }) => /^on[a-z]+$/.test(name))) {
+      const code = value.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g, "''");
+      const changed = [...code.matchAll(/(?<![\w$.])([A-Za-z_]\w*)\s*(?:=(?![=>])|\+\+|--|(?:[-+*/%]|\*\*)=)/g)].map(([, name]) => name);
+      // A script on the page may have its own variable with the same name.
+      const name = changed.find((each) => isVariable(each) && !new RegExp(`\\b(?:var|let|const)\\s+${each}\\b`).test(`${scripts}\n${code}`));
+      if (name) add('warning', el, event, `${event} does not change the AglaeaJS variable "${name}"`, `Use <button ag-set="${name} = ...">`);
+    }
+    if (/^(script|style|template|textarea|title)$/.test(el.tagName) || closest(el, (node) => /^(code|pre)$/.test(node.tagName))) continue;
+    for (const node of children(el).filter(({ nodeName }) => nodeName === '#text')) {
+      for (const [whole, source] of node.value.matchAll(/\{\{([^{}]+)\}\}/g)) {
+        const code = source.trim();
+        if (![...code.matchAll(/(?<![\w$.])[A-Za-z_]\w*/g)].some(([name]) => isVariable(name))) continue;
+        add('warning', el, '', `"${whole}" is shown as it is, because AglaeaJS does not use {{ }}`, `Use <span ag-text="${code}"> with the starting result inside`);
+      }
+    }
+  }
 
   each('format', (el, source, attribute) => {
     parseFormat(source);

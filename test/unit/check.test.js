@@ -179,3 +179,22 @@ test('checks ag-copy with an id', () => {
   only('<button ag-copy="#cmd">c</button>', /No element has the id "cmd"/);
   only('<pre id="cmd">ls</pre><button ag-copy="#cmd x">c</button>', /either one #id or a list/);
 });
+
+test('warns when checkboxes share a variable', () => {
+  const box = (name) => `<input type="checkbox" ag-var="${name}">`;
+  only(box('a') + box('a'), /warning: Another checkbox already uses "a".*own variable/);
+  assert.deepEqual(messages(box('a') + box('b')), []);
+  assert.deepEqual(messages(`${USERS}<input type="number" ag-var="users" value="1000">`), []);
+});
+
+test('warns about event handlers and {{ }} that use a variable', () => {
+  for (const code of ['users = 300', 'users += 1', 'users++', 'if (x) users=3']) {
+    only(`${USERS}<button onclick="${code}">x</button>`, /onclick does not change the AglaeaJS variable "users".*ag-set/);
+  }
+  for (const code of ['users == 3', 'users => 1', 'this.users = 3', "go('?users=3')", 'let users = 3', "Aglaea.set('users', 3)", 'other = 3']) {
+    assert.deepEqual(messages(`${USERS}<button onclick="${code}">x</button>`), [], code);
+  }
+  assert.deepEqual(messages(`${USERS}<script>let users = 1</script><button onclick="users = 3">x</button>`), []);
+  only(`${USERS}<p>{{ users * 2 }}</p>`, /"\{\{ users \* 2 \}\}" is shown as it is.*ag-text="users \* 2"/);
+  assert.deepEqual(messages(`${USERS}<p>{{ name }}</p><pre><b>{{ users }}</b></pre><code>{{ users }}</code>`), []);
+});
