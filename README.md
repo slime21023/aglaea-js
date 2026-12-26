@@ -42,7 +42,7 @@
 
 ```sh
 npx github:slime21023/aglaea-js#v0.3.0-beta.1 check report.html    # 檢查
-npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html   # 把函式庫嵌進報告，離線或 Claude artifact 適用
+npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html   # 把函式庫和 CSS 嵌進報告，離線或 Claude artifact 適用
 ```
 
 不發佈到 npm。

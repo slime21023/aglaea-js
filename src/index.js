@@ -1,5 +1,5 @@
 import { evaluate, isName, namesIn, parseAssignments, parseAttributes, parseExpression } from './expr.js';
-import { formatValue, parseFormat, plain } from './format.js';
+import { cssValue, formatValue, parseFormat, plain } from './format.js';
 import { bindPanels, bindSteps, onOpen, openTarget } from './panels.js';
 import { createState } from './state.js';
 import STYLES from './styles.css';
@@ -205,7 +205,8 @@ function bindAttributes(el, source) {
       // Readers can change some attributes themselves, such as closing <details>, so only write new results.
       if (written.has(name) && Object.is(written.get(name), value)) continue;
       if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`"${name}" is not a finite number`);
-      if (typeof value === 'boolean' && !name.startsWith('aria-')) el.toggleAttribute(name, value);
+      if (name.startsWith('--')) el.style.setProperty(name, cssValue(name, value));
+      else if (typeof value === 'boolean' && !name.startsWith('aria-')) el.toggleAttribute(name, value);
       else el.setAttribute(name, plain(value));
       written.set(name, value);
     }

@@ -166,7 +166,7 @@ export function parseAttributes(source) {
     .filter((part) => part.trim())
     .map((part) => {
       const [, name, expression] =
-        /^\s*((?:xlink:|xml:)?[A-Za-z_][\w.-]*)\s*:([^]*)$/.exec(part) ?? fail(`Expected "attribute: expression" in "${part.trim()}"`);
+        /^\s*(--[\w-]+|(?:xlink:|xml:)?[A-Za-z_][\w.-]*)\s*:([^]*)$/.exec(part) ?? fail(`Expected "attribute: expression" in "${part.trim()}"`);
       if (BLOCKED.test(name)) fail(`ag-attr cannot change "${name}"`);
       return { name, tree: parseExpression(expression) };
     });

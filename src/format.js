@@ -19,5 +19,12 @@ export function formatValue(value, options, locale) {
   return Number.isFinite(value) ? new Intl.NumberFormat(locale || undefined, options).format(value) : '—';
 }
 
+/** Checks a value for a CSS variable set by ag-attr. Text must not make the page load anything. */
+export function cssValue(name, value) {
+  if (typeof value === 'boolean') fail(`"${name}" needs a number or text, got a boolean`);
+  if (/\\|(url|src|image|image-set)\(/i.test(value)) fail(`"${name}" cannot hold a URL`);
+  return plain(value);
+}
+
 /** Removes floating point noise, so 0.1 + 0.2 becomes 0.3. */
 export const plain = (value) => (typeof value === 'number' ? String(+value.toPrecision(12)) : String(value));
