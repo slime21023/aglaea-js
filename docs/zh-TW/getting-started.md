@@ -26,7 +26,7 @@ agent 要能開啟網頁，並有 Node.js 20 以上才能執行檢查工具。
 <head>
   <meta charset="utf-8">
   <title>成本評估</title>
-  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 </head>
 <body>
 <main ag-let="cost = users * 0.3">
@@ -58,8 +58,8 @@ agent 要能開啟網頁，並有 Node.js 20 以上才能執行檢查工具。
 ## 檢查與分享
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html    # 找出錯誤
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html   # 把函式庫和 CSS 嵌進檔案
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html    # 找出錯誤
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html   # 把函式庫和 CSS 嵌進檔案
 ```
 
 執行 `inline` 後，報告可以離線使用，也能當成一個檔案傳給別人。詳見[工具](tools.md)。

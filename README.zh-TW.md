@@ -44,12 +44,12 @@ https://raw.githubusercontent.com/slime21023/aglaea-js/main/llms.txt
 ## 載入
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 ```
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html    # 找出錯誤
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html   # 把函式庫和 CSS 嵌進檔案
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html    # 找出錯誤
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html   # 把函式庫和 CSS 嵌進檔案
 ```
 
 指令需要 Node.js 20 以上。套件不發佈到 npm。

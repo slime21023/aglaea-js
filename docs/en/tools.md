@@ -7,7 +7,7 @@ English · [繁體中文](../zh-TW/tools.md)
 Use jsDelivr with the full version:
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 ```
 
 The [releases page](https://github.com/slime21023/aglaea-js/releases) has a tag with SRI (`integrity`) to copy, and the file to download.
@@ -17,7 +17,7 @@ The commands below need Node.js 20 or later. The package is not on npm; `npx` ge
 ## check
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html
 ```
 
 Finds mistakes without opening a browser. Each message gives the line, the problem and, where it can, a `fix`:
@@ -35,7 +35,7 @@ report.html:11:24 error: ag-text: Unknown variable "user"
 ## inline
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html
 ```
 
 Puts everything into one file, for offline use or for places that block outside scripts, such as Claude artifacts. Run it after `check` passes. It changes the file itself; add `-o output.html` to write another file.
@@ -55,7 +55,7 @@ The Tailwind script from a CDN makes styles in the browser, so it needs a connec
 ```sh
 npm install tailwindcss @tailwindcss/cli
 npx @tailwindcss/cli -i tailwind.css -o report.css --minify
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html -o output.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html -o output.html
 ```
 
 Share `output.html`. After changing `report.html`, run the last two commands again.

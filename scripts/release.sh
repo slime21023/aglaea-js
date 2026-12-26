@@ -41,4 +41,7 @@ NOTES
 
 flags=()
 case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+# Without a starting tag, GitHub lists every pull request again, because release tags are not on main.
+previous=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
+if [ -n "$previous" ]; then flags+=(--notes-start-tag "$previous"); fi
 gh release create "$TAG" "$file" "$file.sha256" --verify-tag --title "$TAG" --notes-file dist/notes.md --generate-notes "${flags[@]}"

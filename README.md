@@ -44,12 +44,12 @@ Examples: [decision report](examples/decision-report.html), [research report](ex
 ## Load it
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 ```
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html    # find mistakes
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html   # put the library and CSS inside the file
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html    # find mistakes
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html   # put the library and CSS inside the file
 ```
 
 The commands need Node.js 20 or later. The package is not on npm.

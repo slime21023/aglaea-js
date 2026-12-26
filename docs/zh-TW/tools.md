@@ -7,7 +7,7 @@
 從 jsDelivr 載入，版本要寫完整：
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 ```
 
 [版本頁](https://github.com/slime21023/aglaea-js/releases)有附 SRI（`integrity`）的標籤可以複製，也能下載檔案。
@@ -17,7 +17,7 @@
 ## check
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html
 ```
 
 不開瀏覽器就能找出錯誤。每則訊息會寫出位置和問題，能判斷修法時也會附上 `fix`：
@@ -35,7 +35,7 @@ report.html:11:24 error: ag-text: Unknown variable "user"
 ## inline
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html
 ```
 
 把報告打包成一個檔案，適合離線使用，或放在 Claude artifact 等不允許載入外部腳本的地方。`check` 通過後再執行。它會直接改寫原檔，要另存就加上 `-o output.html`。
@@ -55,7 +55,7 @@ npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html
 ```sh
 npm install tailwindcss @tailwindcss/cli
 npx @tailwindcss/cli -i tailwind.css -o report.css --minify
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html -o output.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html -o output.html
 ```
 
 分享的是 `output.html`。修改 `report.html` 後，要重新執行後兩行。

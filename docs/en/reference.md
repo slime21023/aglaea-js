@@ -12,7 +12,7 @@ Use `ag-*` attributes to make a single-file HTML report interactive without writ
 <head>
   <meta charset="utf-8">
   <title>Cost estimate</title>
-  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 </head>
 <body>
 <main ag-let="price = plan == 'pro' ? 0.5 : 0.3; cost = users * price">
@@ -81,7 +81,7 @@ You do not need to write tab buttons, step buttons, search boxes, filter menus o
 ## Check before you deliver
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html
 ```
 
 Follow the `fix` in each message until it prints `0 errors, 0 warnings`. The checker finds broken links inside the page, but it cannot tell whether evidence supports a claim. Compare the numbers, units and conditions in each claim with their source yourself, and correct the report where they differ.

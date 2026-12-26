@@ -26,7 +26,7 @@ Save this as `report.html` and open it in a browser:
 <head>
   <meta charset="utf-8">
   <title>Cost estimate</title>
-  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 </head>
 <body>
 <main ag-let="cost = users * 0.3">
@@ -58,8 +58,8 @@ Paste that into the conversation with your agent, and it knows what you chose.
 ## Check and share it
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html    # find mistakes
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html   # put the library and CSS inside the file
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html    # find mistakes
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 inline report.html   # put the library and CSS inside the file
 ```
 
 After `inline`, the report works offline and can be sent as one file. See [Tools](tools.md).

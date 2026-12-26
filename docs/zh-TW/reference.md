@@ -12,7 +12,7 @@
 <head>
   <meta charset="utf-8">
   <title>成本評估</title>
-  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.3/dist/aglaea.min.js"></script>
 </head>
 <body>
 <main ag-let="price = plan == 'pro' ? 0.5 : 0.3; cost = users * price">
@@ -81,7 +81,7 @@
 ## 完成後檢查
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html
+npx github:slime21023/aglaea-js#v0.3.0-beta.3 check report.html
 ```
 
 依照每則訊息的 `fix` 修正，直到顯示 `0 errors, 0 warnings`。檢查工具會找出失效的頁內連結，但不會判斷證據是否真的支持主張。交付前請逐一對照每項主張引用的數字、單位和條件，不一致就修正報告。
