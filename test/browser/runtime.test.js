@@ -347,7 +347,7 @@ test('the research report leads from each claim to its evidence and back', async
   await page.locator('#fig-cache a').click();
   assert.equal(new URL(page.url()).hash, '#claim-export-cache');
   await page.emulateMedia({ media: 'print' });
-  assert.equal(await page.locator('[ag-claim]:visible').count(), 4);
+  assert.equal(await page.locator('.claim:visible').count(), 4);
   assert.deepEqual(logs, []);
 });
 

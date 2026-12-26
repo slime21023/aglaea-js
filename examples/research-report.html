@@ -55,10 +55,10 @@
     fieldset label { display: inline-flex; gap: 0.4em; align-items: center; min-height: 44px; margin-inline-end: 1.1em; }
 
     /* 主張：狀態一定寫成文字，顏色只是輔助 */
-    [ag-claim] { padding: 1.1rem 0 0.2rem; border-top: 1px solid var(--line); }
-    [ag-claim] p { margin-bottom: 0.5rem; }
-    [ag-claim="supported"] .state { color: var(--good); }
-    [ag-claim="refuted"] .state { color: var(--bad); }
+    .claim { padding: 1.1rem 0 0.2rem; border-top: 1px solid var(--line); }
+    .claim p { margin-bottom: 0.5rem; }
+    .claim.supported .state { color: var(--good); }
+    .claim.refuted .state { color: var(--bad); }
     .state { font-weight: 700; }
     figure { max-width: var(--width); margin-block: 1rem 1.5rem; }
     figcaption { margin-top: 0.5rem; color: var(--muted); font-size: 0.86em; }
@@ -141,7 +141,7 @@
   <div ag-tabs="topic" aria-label="主題">
     <section id="database">
       <h2>資料庫</h2>
-      <article ag-claim="supported" id="claim-index">
+      <article class="claim supported" id="claim-index">
         <h3>加索引能讓匯出達標</h3>
         <p><span class="state">支持，把握程度高。</span>五次重測都低於目標，差距也遠大於誤差。</p>
         <p>依據：<a href="#fig-index">表 1</a>。成立條件：訂單在 200 萬筆以內，平日流量。</p>
@@ -160,12 +160,12 @@
 
     <section id="cache">
       <h2>快取</h2>
-      <article ag-claim="refuted" id="claim-export-cache">
+      <article class="claim refuted" id="claim-export-cache">
         <h3>快取能加快匯出</h3>
         <p><span class="state">反對，把握程度中。</span>匯出條件很少重複，命中率只有 3%。</p>
         <p>依據：<a href="#fig-cache">表 2</a>。成立條件：使用者維持目前的匯出習慣。</p>
       </article>
-      <article ag-claim="supported" id="claim-order-cache">
+      <article class="claim supported" id="claim-order-cache">
         <h3>快取能加快訂單查詢</h3>
         <p><span class="state">支持，把握程度中。</span>平均延遲從 620 降到 269 ms，但只測了平日流量。</p>
         <p>依據：<a href="#fig-cache">表 2</a>。成立條件：流量型態和平日相同。</p>
@@ -184,7 +184,7 @@
 
     <section id="experience">
       <h2>使用體驗</h2>
-      <article ag-claim="open" id="claim-tickets">
+      <article class="claim open" id="claim-tickets">
         <h3>背景工作能減少客訴</h3>
         <p><span class="state">尚無定論。</span>還沒有上線數據。</p>
         <p>需要的證據：上線後兩週的客訴數量，和前兩週比較。</p>
