@@ -1,7 +1,7 @@
 import { parse } from 'parse5';
 import { asNumbers, isBlank, squash, tableOptions } from './cells.js';
 import { evaluate, isName, moveOf, parseAssignments, parseAttributes, parseExpression } from './expr.js';
-import { formatValue, parseFormat, plain } from './format.js';
+import { cssValue, formatValue, parseFormat, plain } from './format.js';
 import { createState } from './state.js';
 
 const KNOWN = ['var', 'type', 'let', 'text', 'format', 'show', 'attr', 'set', 'copy', 'tabs', 'steps', 'table', 'filter', 'value'];
@@ -406,10 +406,37 @@ export function check(html) {
     }
   });
 
+  // The library shows and hides with attributes. A class or style that hides the element stays, so it never appears.
+  const checkHidden = (el) => {
+    let changes = [];
+    try {
+      changes = parseAttributes(own(el, 'attr')?.value ?? '').map(({ name }) => name);
+    } catch {
+      // Empty, or reported by the ag-attr check.
+    }
+    const classes = (attr(el, 'class') ?? '').split(/\s+/);
+    const hides = classes.find((name) => /^(hidden|d-none)$/.test(name));
+    // "hidden md:block" and "d-none d-md-block" only hide on some screens.
+    const shows = classes.some((name) => /(:|^d-\w+-)(block|flex|grid|inline|contents|flow-root|table|list-item)/.test(name));
+    const fix = own(el, 'show') ? 'Use the hidden attribute instead' : 'Remove it; the library hides closed panels itself';
+    if (hides && !shows && !changes.includes('class')) add('error', el, 'class', `class="${hides}" keeps this hidden, so it never appears`, fix);
+    if (/(^|;)\s*display\s*:\s*none/i.test(attr(el, 'style') ?? '')) add('error', el, 'style', 'display: none keeps this hidden, so it never appears', fix);
+  };
+  each('show', checkHidden);
+  for (const name of ['tabs', 'steps']) each(name, (el) => elementsIn(el).filter((panel) => !own(panel, 'show')).forEach(checkHidden));
+
   each('attr', (el, source, attribute) => {
     for (const { name, tree } of parseAttributes(source)) {
       const value = compute(tree);
       if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`"${name}" is not a finite number`);
+      if (name.startsWith('--')) {
+        const expected = cssValue(name, value);
+        const written = (attr(el, 'style') ?? '').split(';').map((part) => part.split(/:([^]*)/)).find(([key]) => key.trim() === name)?.[1].trim();
+        if (written === undefined || (written !== expected && !(typeof value === 'number' && written && Number(written) === Number(expected)))) {
+          add('warning', el, attribute, `"${name}" without scripts does not match its starting value`, `Write style="${name}: ${expected}"`);
+        }
+        continue;
+      }
       const actual = attr(el, name) ?? attr(el, name.toLowerCase());
       const flag = typeof value === 'boolean' && !name.startsWith('aria-');
       const same = flag ? (actual !== undefined) === value : actual !== undefined && (actual === plain(value) || (typeof value === 'number' && Number(actual) === +plain(value)));

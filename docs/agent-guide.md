@@ -36,7 +36,7 @@
 ## 載入函式庫
 
 - **一般網頁：** 用上面的 jsDelivr 網址，版本要寫完整。[版本頁](https://github.com/slime21023/aglaea-js/releases)有附上 SRI（`integrity`）的標籤可以複製。
-- **離線使用，或放在 Claude artifact 等不允許載入外部腳本的地方：** 寫好並檢查後，把函式庫嵌進同一個檔案。它會取代上面那行 `<script>`。
+- **離線使用，或放在 Claude artifact 等不允許載入外部腳本的地方：** 寫好並檢查後，用 `inline` 打包成一個檔案。它會嵌入函式庫、報告旁邊的 CSS 檔，以及 CSS 用到的本機圖片與字型。其他網站的 CSS、`<img>` 圖片和 `@import` 不會嵌入，指令會列出還在檔案外的項目。用 Tailwind 時，先產生 CSS 再打包。
 
 ```sh
 npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html
@@ -50,7 +50,7 @@ npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html
 | `ag-let="cost = users * 3; vat = cost * 0.05"` | 任何元素 | 宣告唯讀的計算變數或常數，全頁都能使用。 |
 | `ag-text="cost"` | 只含文字的元素 | 顯示結果。格式用 `ag-format`：`number 1`、`percent 0`、`currency TWD 0`，最後的數字是小數位數。不寫時，數字會加千分位並最多保留兩位小數，所以 1000 的初始文字是 `1,000`。`percent` 會自動乘以 100 並加上 `%`。 |
 | `ag-show="cost > 2000"` | 任何元素 | 成立時才顯示。頁內連結指向被隱藏的內容時，會把條件裡的變數恢復成初始值，讓內容出現。寫在 `ag-copy` 裡的變數是讀者的回答，不會被恢復。用在 `ag-table` 的列上時，搜尋列的列數會跟著更新。 |
-| `ag-attr="width: cost / 10; fill: cost > 2000 ? 'red' : 'green'"` | 任何元素，含 SVG | 更新屬性。不能改事件、網址和 `style`。結果改變時才會寫入，所以用 `open: all` 展開全部 `details` 後，讀者仍可自己收合。 |
+| `ag-attr="width: cost / 10; fill: cost > 2000 ? 'red' : 'green'"` | 任何元素，含 SVG | 更新屬性。不能改事件、網址和 `style`；要依數值改變尺寸或顏色，就設定 CSS 變數，見「依數值改變尺寸」。結果改變時才會寫入，所以用 `open: all` 展開全部 `details` 後，讀者仍可自己收合。 |
 | `ag-set="users = 8000; plan = 'pro'"` | `button` | 點擊時依序改變變數。 |
 | `ag-copy="users plan cost"` | `button` | 複製變數，可包含 `ag-let` 的變數；留空則複製所有 `ag-var`。 |
 | `ag-copy="#prompt"` | `button` | 複製該 id 元素的文字，例如指令或提示詞。 |
@@ -114,7 +114,8 @@ npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html
 3. **radio 每一顆都要寫 `ag-var` 和 `value`，** `name` 相同。都沒有 `checked` 時，變數是 `''`，表示尚未作答。
 4. **變數名稱只能用英數與底線，** 不能以數字開頭。
 5. **分頁和步驟的內容不要加 `hidden`。** 函式庫會處理，沒有腳本時才能全部讀到。
-6. **之後才用 JS 加進頁面的元素不會生效。**
+6. **不要用 `class="hidden"`、`d-none` 或 `display: none` 隱藏 `ag-show`、分頁和步驟。** 函式庫不會移除它們，內容會永遠不出現。`ag-show` 用 `hidden` 屬性。
+7. **之後才用 JS 加進頁面的元素不會生效。**
 
 ## 寫法範本
 
@@ -124,6 +125,15 @@ npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html
 <p>先查<button popovertarget="cache-note">快取</button>。</p>
 <div popover id="cache-note">暫時保存結果，下次不必重新計算。</div>
 ```
+
+**依數值改變尺寸：** 用 `ag-attr` 設定 CSS 變數，初始值寫在 `style`。
+
+```html
+<label>完成度 <input type="range" ag-var="done" value="40"></label>
+<div style="--pct: 40; width: calc(var(--pct) * 1%); height: 8px; background: currentColor" ag-attr="--pct: done"></div>
+```
+
+Tailwind 可以寫成 `class="w-[calc(var(--pct)*1%)]"`。變數的值是數字或文字，不能是網址。
 
 **步驟帶動圖：** 圖的屬性依步驟變數計算。
 

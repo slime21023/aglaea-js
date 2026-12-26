@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { check } from '../src/check.js';
-import { inline } from '../src/inline.js';
+import { inline, outside } from '../src/inline.js';
 
 const USAGE = `Usage:
   aglaea-js check [--json] <file.html> ...
@@ -39,12 +40,14 @@ function runInline(file, output = file) {
   if (!existsSync(library)) stop('dist/aglaea.min.js is missing. Run "npm run build" first');
   let html;
   try {
-    html = inline(read(file), readFileSync(library, 'utf8'));
+    html = inline(read(file), readFileSync(library, 'utf8'), (path) => readFileSync(resolve(dirname(file), path)));
   } catch (error) {
     stop(`${file}: ${error.message}`);
   }
   writeFileSync(output, html);
   console.log(`Wrote ${output}`);
+  const left = outside(html);
+  if (left.length) console.log(`Still loaded from outside the file:\n${left.map((address) => `  ${address}`).join('\n')}`);
 }
 
 let parsed;

@@ -12,13 +12,14 @@
   [aglaea-off]:not([hidden='until-found']) {
     display: none !important;
   }
-  /* A closed panel that page search can find still has a box, so it must take no room. */
+  /* A closed panel that page search can find still has a box, so it must take no room, not even a gap. */
   [aglaea-off] {
+    position: absolute !important;
     height: 0 !important;
     min-height: 0 !important;
-    margin-block: 0 !important;
-    padding-block: 0 !important;
-    border-block: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
   }
   /* Only appears when the page has a mistake. */
   [aglaea-error] {

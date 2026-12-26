@@ -119,6 +119,30 @@ test('checks controls the page wrote itself', () => {
   only(`<input ag-var="team">${table(ROWS)}`, /must be a select, radio buttons or a hidden input/);
 });
 
+test('finds classes and styles that would keep content hidden', () => {
+  const show = (rest) => `${USERS}<p ag-show="users > 5000" hidden ${rest}>x</p>`;
+  only(show('class="p-2 hidden"'), /class="hidden" keeps this hidden.*Use the hidden attribute/);
+  only(show('class="d-none"'), /class="d-none"/);
+  only(show('style="color: red; display:none"'), /display: none keeps this hidden/);
+  for (const fine of ['class="hidden md:block"', 'class="d-none d-md-block"', 'class="md:hidden"', `class="hidden" ag-attr="class: users > 5000 ? 'x' : 'hidden'"`]) {
+    assert.deepEqual(messages(show(fine)), [], fine);
+  }
+  only(TABS.replace('id="b"', 'id="b" class="hidden"'), /never appears.*Remove it/);
+  only(STEPS.replace('<li>2', '<li class="hidden">2'), /never appears/);
+  assert.deepEqual(messages('<p class="hidden">x</p>'), []);
+});
+
+test('checks CSS variables set by ag-attr', () => {
+  const bar = (rest, value = 'users / 100') => `${USERS}<i ag-attr="--pct: ${value}" ${rest}></i>`;
+  assert.deepEqual(messages(bar('style="color: red; --pct: 10.0"')), []);
+  assert.deepEqual(messages(bar('style="--pct:10%"', "users / 100 + '%'")), []);
+  only(bar(''), /Write style="--pct: 10"/);
+  only(bar('style="--pct: 20"'), /does not match its starting value/);
+  only(bar('', 'users > 5'), /needs a number or text/);
+  only(bar('', "'url(https://a.test)'"), /cannot hold a URL/);
+  only(`${USERS}<i ag-attr="style: 'x'"></i>`, /cannot change "style"/);
+});
+
 test('checks tables', () => {
   assert.deepEqual(messages(`${table(ROWS, 'sort search')}<button ag-set="team = 'X'">x</button><button ag-copy="team">c</button>`), []);
   only(`${table(ROWS)}<button ag-set="team = 'Z'">x</button>`, /no option "Z"/);

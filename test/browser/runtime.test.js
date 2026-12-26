@@ -523,3 +523,29 @@ test('keeps every tab readable when the page wrote the wrong tab buttons', async
   assert.equal(await page.locator('#two').isVisible(), true);
   assert.match(await page.locator('[ag-tabs]').getAttribute('aglaea-error'), /one <button aria-controls/);
 });
+
+test('closed tabs leave no space behind, whatever the layout', async () => {
+  const styled = (style) => wrap(`<style>#box { ${style} } section { padding: 9px; border: 1px solid; margin: 3px }</style><div id="box" ag-tabs="t">
+    <section id="a"><h2>A</h2></section>${['b', 'c', 'd'].map((id) => `<section id="${id}"><h2>${id}</h2><p id="in-${id}">text</p></section>`).join('')}</div>`)
+    .replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline'; style-src 'unsafe-inline'");
+  for (const style of ['display: flex; flex-direction: column; gap: 24px', 'display: grid; gap: 24px', 'display: block']) {
+    const { page, logs } = await open(styled(style));
+    const height = () => page.locator('#box').evaluate((el) => el.getBoundingClientRect().height);
+    const closed = await height();
+    await page.evaluate(() => document.querySelectorAll('#b, #c, #d').forEach((el) => el.remove()));
+    assert.equal(await height(), closed, style);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(logs, []);
+  }
+});
+
+test('ag-attr sizes a bar through a CSS variable and cannot load a URL', async () => {
+  const { page } = await open(wrap(`<style>#bar { width: calc(var(--pct) * 1px) }</style><input type="number" ag-var="n" value="10"><input type="text" ag-var="note" value="red">
+    <div id="bar" ag-attr="--pct: n * 2" style="--pct: 20">x</div><p id="note" ag-attr="--c: note" style="--c: red">x</p>`)
+    .replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline'; style-src 'unsafe-inline'"));
+  await page.getByRole('spinbutton').fill('60');
+  assert.equal(await page.locator('#bar').evaluate((el) => el.getBoundingClientRect().width), 120);
+  await page.getByRole('textbox').fill('url(https://a.test/x)');
+  assert.match(await page.locator('#note').getAttribute('aglaea-error'), /cannot hold a URL/);
+  assert.equal(await page.locator('#note').evaluate((el) => el.style.getPropertyValue('--c').trim()), 'red');
+});
