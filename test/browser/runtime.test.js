@@ -375,3 +375,74 @@ test('a page that restyles [hidden] still prints every tab', async () => {
   await page.emulateMedia({ media: 'print' });
   assert.equal(await page.locator('#claim').isVisible(), true);
 });
+
+test('a reader can close one section after opening all of them', async () => {
+  const { page } = await open(wrap(`
+    <label><input type="checkbox" ag-var="all"> All</label><label><input type="checkbox" ag-var="other"> Other</label>
+    <details ag-attr="open: all"><summary>One</summary>1</details><details ag-attr="open: all"><summary>Two</summary>2</details>`));
+  const opened = page.locator('details[open]');
+  await page.getByLabel('All').check();
+  assert.equal(await opened.count(), 2);
+  await page.getByText('One').click();
+  await page.getByLabel('Other').check();
+  assert.equal(await opened.count(), 1);
+  await page.getByLabel('All').uncheck();
+  assert.equal(await opened.count(), 0);
+  await page.getByLabel('All').check();
+  assert.equal(await opened.count(), 2);
+});
+
+test('links show what ag-show filtered out, and keep answers', async () => {
+  const { page, logs } = await open(wrap(`
+    <select ag-var="theme" aria-label="Theme"><option value="" selected>All</option><option>price</option><option>setup</option></select>
+    <select ag-var="role" aria-label="Role"><option value="" selected>All</option><option>cook</option><option>owner</option></select>
+    <a href="#setup-1">Setup quote</a> <a href="#answered">Answered</a> <a href="#never">Never</a>
+    <div ag-let="mine = role == '' || role == 'cook'" ag-tabs="view">
+      <section id="first"><h2>First</h2></section>
+      <section id="quotes"><h2>Quotes</h2><p id="setup-1" ag-show="(theme == '' || theme == 'setup') && mine">Setup</p></section>
+    </div>
+    <label><input type="radio" name="a" ag-var="a" value="yes"> Yes</label>
+    <p id="answered" ag-show="a == ''">Not answered</p><p id="never" ag-show="theme == 'none'" hidden>Never</p>
+    <button ag-copy="a">Copy</button>`));
+  const theme = page.getByLabel('Theme');
+  const role = page.getByLabel('Role');
+  const link = page.getByText('Setup quote');
+  await theme.selectOption('price');
+  await role.selectOption('cook');
+  await link.click();
+  await shows(page, '#setup-1', true);
+  assert.deepEqual([await theme.inputValue(), await role.inputValue()], ['', 'cook']);
+
+  // The same link again, now blocked by the variable behind ag-let only.
+  await theme.selectOption('setup');
+  await role.selectOption('owner');
+  await link.click();
+  await shows(page, '#setup-1', true);
+  assert.deepEqual([await theme.inputValue(), await role.inputValue()], ['setup', '']);
+
+  await page.getByLabel('Yes').check();
+  await page.getByText('Answered', { exact: true }).click();
+  assert.equal(await page.getByLabel('Yes').isChecked(), true);
+  await page.getByText('Never').first().click();
+  assert.equal(await theme.inputValue(), 'setup');
+  assert.deepEqual(logs, []);
+});
+
+test('the row count leaves out rows hidden by ag-show', async () => {
+  const { page } = await open(wrap(`
+    <label>Least <input type="number" ag-var="least" value="0"></label><a href="#small">Small</a>
+    <table ag-table="search"><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>
+      <tr id="small" ag-show="10 >= least"><td>Ant</td><td>10</td></tr><tr ag-show="50 >= least"><td>Bear</td><td>50</td></tr><tr ag-show="90 >= least"><td>Cat</td><td>90</td></tr>
+    </tbody></table>`));
+  const count = page.locator('[aglaea-ui=table] [role=status]');
+  const text = async () => (await count.textContent()).match(/\d+/g).join('/');
+  assert.equal(await text(), '3/3');
+  await page.getByLabel('Least').fill('40');
+  assert.equal(await text(), '2/3');
+  await page.getByRole('searchbox').fill('cat');
+  assert.equal(await text(), '1/3');
+  // The link clears both the search and the condition.
+  await page.getByText('Small').click();
+  await shows(page, '#small', true);
+  assert.equal(await text(), '3/3');
+});

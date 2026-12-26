@@ -1,6 +1,6 @@
 import { asNumbers, isBlank, squash, tableOptions } from './cells.js';
 import { isName } from './expr.js';
-import { make, openers } from './panels.js';
+import { make, onOpen } from './panels.js';
 
 const fold = (text) => squash(text).normalize('NFKC').toLowerCase();
 
@@ -56,7 +56,8 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
         wanted.every(([column, value]) => !value || cellText(row, column) === value) &&
         (!needle || fold(row.textContent).includes(needle));
       row.toggleAttribute('aglaea-filtered', !match);
-      if (match) shown++;
+      // The page may hide rows itself, with ag-show.
+      if (match && !row.hidden) shown++;
     }
     const text = words.rows(shown, rows.length);
     if (count.textContent !== text) count.textContent = text;
@@ -95,7 +96,7 @@ export function bindTable(table, source, { state, get, set, live, labels, attrib
 
   // A link to a row that is filtered out clears the search and the filters.
   for (const row of rows) {
-    openers.set(row, () => {
+    onOpen(row, () => {
       if (!row.hasAttribute('aglaea-filtered')) return;
       if (search) search.value = '';
       for (const { name } of filters) set(name, '');

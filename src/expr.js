@@ -20,6 +20,9 @@ const FUNCTIONS = {
   exp: [Math.exp, 1, 1],
 };
 
+/** Lists the variables an expression uses, in the order they appear. */
+export const namesIn = (tree) => (tree.type === 'name' ? [tree.name] : (tree.args ?? []).flatMap(namesIn));
+
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const fail = (message) => {
   throw new Error(message);
