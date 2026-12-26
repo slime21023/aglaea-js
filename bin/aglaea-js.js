@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { check } from '../src/check.js';
-import { inline, outside } from '../src/inline.js';
+import { inline, isTailwindScript, outside } from '../src/inline.js';
 
 const USAGE = `Usage:
   aglaea-js check [--json] <file.html> ...
@@ -48,6 +48,9 @@ function runInline(file, output = file) {
   console.log(`Wrote ${output}`);
   const left = outside(html);
   if (left.length) console.log(`Still loaded from outside the file:\n${left.map((address) => `  ${address}`).join('\n')}`);
+  if (left.some(isTailwindScript)) {
+    console.log(`Tailwind's browser script needs a connection, so this file has no Tailwind styles offline.\n  fix: Build a CSS file from the original report first. See https://github.com/slime21023/aglaea-js/blob/main/docs/en/tools.md#use-tailwind-offline`);
+  }
 }
 
 let parsed;

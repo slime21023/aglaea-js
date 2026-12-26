@@ -72,7 +72,7 @@ You do not need to write tab buttons, step buttons, search boxes, filter menus o
 
 1. **Starting content must be right.** Write the starting result inside `ag-text`, add `hidden` to an `ag-show` that starts false, and give attributes controlled by `ag-attr` their starting value.
 2. **`ag-text` replaces all the text in its element.** Keep units outside: `<b ag-text="cost">300</b> dollars`.
-3. **Every radio button needs `ag-var` and `value`,** with the same `name`. If none is `checked`, the variable is `''`, meaning not answered yet.
+3. **Every radio button needs `ag-var` and `value`,** with the same `name`. If none is `checked`, the variable is `''`, meaning not answered yet. Checkboxes are the opposite: give each its own variable.
 4. **Variable names use only English letters, digits and underscores,** and cannot start with a digit.
 5. **Do not add `hidden` to the contents of tabs or steps.** The library handles it, and without scripts everything stays readable.
 6. **Do not hide `ag-show`, tabs or steps with `class="hidden"`, `d-none` or `display: none`.** The library does not remove them, so the content would never appear. For `ag-show`, use the `hidden` attribute.

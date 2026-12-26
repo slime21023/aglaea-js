@@ -88,6 +88,9 @@ export function inline(html, library, readFile) {
     .reduce((page, { startOffset, endOffset, text }) => page.slice(0, startOffset) + text + page.slice(endOffset), html);
 }
 
+/** Tells whether an address is the Tailwind script that makes styles in the browser. */
+export const isTailwindScript = (address) => /@tailwindcss\/browser|cdn\.tailwindcss\.com/i.test(address);
+
 /** Lists what a page still loads from elsewhere, so it is not one complete file yet. */
 export function outside(html) {
   const found = [];

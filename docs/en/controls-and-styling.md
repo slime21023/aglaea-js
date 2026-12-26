@@ -6,7 +6,7 @@ The library handles behaviour only. It has no colours, fonts, layout or control 
 
 ## Write your own controls
 
-If the page has a control, the library uses it; otherwise it adds one. This suits Tailwind and other approaches that put classes directly on elements.
+If the page has a control, the library uses it; otherwise it adds one. This suits Tailwind and other approaches that put classes directly on elements. To use Tailwind without a connection, see [Use Tailwind offline](tools.md#use-tailwind-offline).
 
 | Control | How to write it |
 | --- | --- |

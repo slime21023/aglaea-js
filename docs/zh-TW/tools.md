@@ -42,7 +42,23 @@ npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html
 
 - **會嵌入：** 函式庫、報告旁邊的 CSS 檔，以及這些 CSS 用到的本機圖片與字型。
 - **不會嵌入：** 其他網站的 CSS、`<img>` 圖片和 `@import`。指令會列出還在檔案外的項目。
-- **使用 Tailwind 時：** 先產生 CSS，再執行 `inline`。
+- **使用 Tailwind 時：** 先完成下面的步驟。
+
+### 離線使用 Tailwind
+
+從 CDN 載入的 Tailwind 腳本會在瀏覽器裡產生樣式，必須連網。要離線使用，請改為產生 CSS 檔，以下適用 Tailwind 4：
+
+1. 在 `report.html` 旁邊建立 `tailwind.css`，內容是 `@import "tailwindcss";`。報告裡如果有 `<style type="text/tailwindcss">`，把內容移過去，並從報告刪除。
+2. 把報告裡的 Tailwind `<script>` 換成 `<link rel="stylesheet" href="report.css">`。
+3. 在該資料夾執行：
+
+```sh
+npm install tailwindcss @tailwindcss/cli
+npx @tailwindcss/cli -i tailwind.css -o report.css --minify
+npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html -o output.html
+```
+
+分享的是 `output.html`。修改 `report.html` 後，要重新執行後兩行。
 
 ## 連動圖表庫
 
