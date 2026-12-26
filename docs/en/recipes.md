@@ -113,7 +113,7 @@ Keep the first three outside the tabs.
 - In each caption, write the finding, whether it was measured or estimated, the sample size and what ± means.
 - Use 3 to 6 topic tabs, with each claim in only one of them. Do not use tabs when there are few topics or when the report must be read in order.
 
-[`examples/research-report.html`](../../examples/research-report.html) is a full report. Its text is in Chinese.
+[`examples/research-report.html`](../../examples/research-report.html) is a full report.
 
 ## Compare side by side
 

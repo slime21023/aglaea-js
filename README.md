@@ -39,7 +39,7 @@ It tells the agent what to read, in what order, and how to check the result. An 
 | [Controls and styling](docs/en/controls-and-styling.md) | Your own markup, Tailwind and CSS |
 | [Tools](docs/en/tools.md) | Loading, `check`, `inline` and chart libraries |
 
-Examples, with text in Chinese: [decision report](examples/decision-report.html), [research report](examples/research-report.html), [cost estimate](examples/cost-report.html) and [performance review](examples/review-report.html). To open them from a clone, run `npm ci` and `npm run build` first.
+Examples: [decision report](examples/decision-report.html), [research report](examples/research-report.html), [cost estimate](examples/cost-report.html) and [performance review](examples/review-report.html). To open them from a clone, run `npm ci` and `npm run build` first.
 
 ## Load it
 

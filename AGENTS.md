@@ -23,4 +23,5 @@ npm run test:browser  # BROWSER=chromium (default), firefox or webkit
 - Never use `eval` or `new Function`. Keep the expression language small.
 - When an attribute changes, update the runtime, the checker, its tests and both languages of the documents together.
 - Pages in `docs/en` and `docs/zh-TW` have the same file names, the same sections in the same order, and the same examples with translated text.
+- Reports in `examples/` are written in English.
 - Do not commit `dist/`. To release, see "Releasing" in [README.md](README.md).

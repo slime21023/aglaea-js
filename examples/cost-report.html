@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-TW">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
-  <title>成本評估</title>
+  <title>Cost estimate</title>
   <style>
     body { font: 16px/1.7 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color-scheme: light dark; }
     fieldset, p, svg { margin-block: 1rem; }
@@ -14,30 +14,30 @@
 </head>
 <body>
 <main ag-let="price = plan == 'pro' ? 0.5 : 0.3; cost = users * price; budget = 2000">
-  <h1>成本評估</h1>
+  <h1>Cost estimate</h1>
 
-  <label>使用者數
+  <label>Users
     <input type="range" ag-var="users" min="100" max="10000" step="100" value="1000">
     <output ag-text="users">1,000</output>
   </label>
 
   <fieldset>
-    <legend>方案</legend>
-    <label><input type="radio" name="plan" ag-var="plan" value="basic" checked> 基本版，每人 0.3 元</label>
-    <label><input type="radio" name="plan" ag-var="plan" value="pro"> 專業版，每人 0.5 元</label>
+    <legend>Plan</legend>
+    <label><input type="radio" name="plan" ag-var="plan" value="basic" checked> Basic, $0.30 per user</label>
+    <label><input type="radio" name="plan" ag-var="plan" value="pro"> Pro, $0.50 per user</label>
   </fieldset>
 
-  <p>每月成本：<strong ag-text="cost" ag-format="currency TWD 0">$300</strong></p>
-  <svg viewBox="0 0 500 20" preserveAspectRatio="none" role="img" aria-label="每月成本，滿格為 5,000 元">
+  <p>Monthly cost: <strong ag-text="cost" ag-format="currency USD 0">$300</strong></p>
+  <svg viewBox="0 0 500 20" preserveAspectRatio="none" role="img" aria-label="Monthly cost; the full width is $5,000">
     <rect height="20" width="30" ag-attr="width: cost / 10" />
   </svg>
-  <p ag-show="cost > budget" hidden>超出每月預算 <span ag-text="cost - budget">-1,700</span> 元。</p>
+  <p ag-show="cost > budget" hidden>Over the monthly budget by $<span ag-text="cost - budget">-1,700</span>.</p>
 
-  <label>備註 <textarea ag-var="memo"></textarea></label>
+  <label>Notes <textarea ag-var="memo"></textarea></label>
 
   <p>
-    <button ag-set="users = 8000; plan = 'pro'">看大型客戶情境</button>
-    <button ag-copy="users plan cost memo">複製結果給 agent</button>
+    <button ag-set="users = 8000; plan = 'pro'">Show a large customer</button>
+    <button ag-copy="users plan cost memo">Copy the result for the agent</button>
   </p>
 </main>
 </body>

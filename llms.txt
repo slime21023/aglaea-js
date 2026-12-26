@@ -29,5 +29,5 @@ Both languages have the same content, so read only one. Write the report in the 
 
 ## Optional
 
-- [Decision report](examples/decision-report.html): full page with CSS to copy, text in Chinese
-- [Research report](examples/research-report.html): claims, evidence and topic tabs, text in Chinese
+- [Decision report](examples/decision-report.html): full page with CSS to copy
+- [Research report](examples/research-report.html): claims, evidence and topic tabs

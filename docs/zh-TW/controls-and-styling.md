@@ -71,4 +71,4 @@
 @media screen { [aglaea-title] { display: none; } }
 ```
 
-完整的報告版面見 [`examples/decision-report.html`](../../examples/decision-report.html)，包含深淺色、旁註、手機版表格與列印，可以複製整段 `<style>`。
+完整的報告版面見 [`examples/decision-report.html`](../../examples/decision-report.html)，包含深淺色、旁註、手機版表格與列印，可以複製整段 `<style>`。範例內文為英文。

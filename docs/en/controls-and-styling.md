@@ -71,4 +71,4 @@ Copy these basic styles and change them as you like:
 @media screen { [aglaea-title] { display: none; } }
 ```
 
-For a full report layout, copy the whole `<style>` from [`examples/decision-report.html`](../../examples/decision-report.html). It covers light and dark colours, side notes, tables on phones and printing. Its text is in Chinese.
+For a full report layout, copy the whole `<style>` from [`examples/decision-report.html`](../../examples/decision-report.html). It covers light and dark colours, side notes, tables on phones and printing.

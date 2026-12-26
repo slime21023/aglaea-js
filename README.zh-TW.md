@@ -39,7 +39,7 @@ https://raw.githubusercontent.com/slime21023/aglaea-js/main/llms.txt
 | [控制項與樣式](docs/zh-TW/controls-and-styling.md) | 自備標記、Tailwind 與 CSS |
 | [工具](docs/zh-TW/tools.md) | 載入、`check`、`inline` 與圖表庫 |
 
-範例：[決策報告](examples/decision-report.html)、[研究報告](examples/research-report.html)、[成本評估](examples/cost-report.html)與[效能檢視](examples/review-report.html)。下載 repo 後要打開範例，請先執行 `npm ci` 和 `npm run build`。
+範例（內文為英文）：[決策報告](examples/decision-report.html)、[研究報告](examples/research-report.html)、[成本評估](examples/cost-report.html)與[效能檢視](examples/review-report.html)。下載 repo 後要打開範例，請先執行 `npm ci` 和 `npm run build`。
 
 ## 載入
 

@@ -113,7 +113,7 @@ Tailwind 可以寫成 `class="w-[calc(var(--pct)*1%)]"`。變數的值是數字�
 - 圖說寫四件事：發現、實測或估算、樣本數、± 的定義。
 - 主題分頁建議 3 到 6 頁，每項主張只放在一頁。主題少或必須依序讀完時，不要用分頁。
 
-完整範例見 [`examples/research-report.html`](../../examples/research-report.html)。
+完整範例見 [`examples/research-report.html`](../../examples/research-report.html)，內文為英文。
 
 ## 並排比較
 
