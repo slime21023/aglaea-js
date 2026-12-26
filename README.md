@@ -35,14 +35,14 @@
 從 jsDelivr 載入，版本要寫完整：
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.1/dist/aglaea.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/slime21023/aglaea-js@v0.3.0-beta.2/dist/aglaea.min.js"></script>
 ```
 
 [版本頁](https://github.com/slime21023/aglaea-js/releases)有附 SRI 的標籤，也能下載檔案。檢查與嵌入需要 Node.js 20 以上：
 
 ```sh
-npx github:slime21023/aglaea-js#v0.3.0-beta.1 check report.html    # 檢查
-npx github:slime21023/aglaea-js#v0.3.0-beta.1 inline report.html   # 把函式庫和 CSS 嵌進報告，離線或 Claude artifact 適用
+npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html    # 檢查
+npx github:slime21023/aglaea-js#v0.3.0-beta.2 inline report.html   # 把函式庫和 CSS 嵌進報告，離線或 Claude artifact 適用
 ```
 
 不發佈到 npm。
