@@ -36,7 +36,7 @@ npx github:slime21023/aglaea-js#$TAG check report.html
 npx github:slime21023/aglaea-js#$TAG inline report.html
 \`\`\`
 
-也可以下載附件 \`aglaea.min.js\`，放在報告旁邊使用。寫法見[給 agent 的使用說明](https://github.com/slime21023/aglaea-js/blob/$TAG/docs/agent-guide.md)。
+也可以下載附件 \`aglaea.min.js\`，放在報告旁邊使用。文件：[English](https://github.com/slime21023/aglaea-js/blob/$TAG/README.md)、[繁體中文](https://github.com/slime21023/aglaea-js/blob/$TAG/README.zh-TW.md)。給 agent 的閱讀入口：https://raw.githubusercontent.com/slime21023/aglaea-js/$TAG/llms.txt
 NOTES
 
 flags=()

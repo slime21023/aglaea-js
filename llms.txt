@@ -1,0 +1,33 @@
+# AglaeaJS
+
+> Write interactive single-file HTML reports with `ag-*` attributes and no JavaScript. Readers adjust inputs, compare results and copy their choices back to you.
+
+Steps for writing a report:
+
+1. Read the Reference. It has a complete page to start from and is enough for most reports.
+2. Read another page only when its description below matches what you are making.
+3. Write plain HTML that reads well without scripts, then add the attributes. Use only the attributes and functions in the Reference; expressions are not JavaScript.
+4. Run `npx github:slime21023/aglaea-js#v0.3.0-beta.2 check report.html` and fix every message until it prints `0 errors, 0 warnings`. If you cannot run commands, go through "Common mistakes" in the Reference instead, and tell the user that the report was not checked.
+5. If the report must work offline or in a Claude artifact, run the same command with `inline` in place of `check`.
+
+Links are relative to this file. If you opened it on the web, they start with `https://raw.githubusercontent.com/slime21023/aglaea-js/main/`.
+Both languages have the same content, so read only one. Write the report in the user's language and set `<html lang>` to match.
+
+## English
+
+- [Reference](docs/en/reference.md): always read this. Complete example, every attribute, expressions, common mistakes
+- [Recipes](docs/en/recipes.md): for notes, sizes that follow a value, animated steps, quizzes, item-by-item reviews and research reports
+- [Controls and styling](docs/en/controls-and-styling.md): for writing CSS, Tailwind, or your own tabs, buttons, search and filters
+- [Tools](docs/en/tools.md): for loading options, `check` and `inline` details, and connecting a chart library
+
+## 繁體中文
+
+- [參考](docs/zh-TW/reference.md)：必讀。完整範例、所有屬性、算式、容易出錯的地方
+- [寫法範本](docs/zh-TW/recipes.md)：註解、依數值改變尺寸、步驟動圖、自測、逐項審核、研究報告
+- [控制項與樣式](docs/zh-TW/controls-and-styling.md)：撰寫 CSS、使用 Tailwind，或自備頁籤、按鈕、搜尋與篩選
+- [工具](docs/zh-TW/tools.md)：載入方式、`check` 與 `inline` 細節、連動圖表庫
+
+## Optional
+
+- [Decision report](examples/decision-report.html): full page with CSS to copy, text in Chinese
+- [Research report](examples/research-report.html): claims, evidence and topic tabs, text in Chinese
