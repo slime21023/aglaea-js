@@ -103,7 +103,7 @@ export function bindPanels(el, source, { state, get, set, live, labels }) {
     if (tab.left < box.left || tab.right > box.right) list.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
   });
   panels.forEach((panel) => {
-    openers.set(panel, () => {
+    onOpen(panel, () => {
       set(name, panel.id);
       return list;
     });
@@ -141,11 +141,15 @@ export function bindSteps(el, source, { state, get, set, live, labels, words }) 
     back.setAttribute('aria-disabled', value === 1);
     next.setAttribute('aria-disabled', value === panels.length);
   });
-  panels.forEach((panel, i) => openers.set(panel, () => set(name, i + 1)));
+  panels.forEach((panel, i) => onOpen(panel, () => set(name, i + 1)));
 }
 
-/** What to do when a link leads to an element or into it. May return what to scroll to instead. */
-export const openers = new Map();
+const openers = new Map();
+
+/** Adds what to do when a link leads to an element or into it. May return what to scroll to instead. */
+export function onOpen(el, open) {
+  openers.set(el, [...(openers.get(el) ?? []), open]);
+}
 
 /** Opens everything around the element named in the address, so links into closed panels work. */
 export function openTarget() {
@@ -159,9 +163,10 @@ export function openTarget() {
   if (!target) return;
   let place;
   for (let el = target; el; el = el.parentElement) {
-    const instead = openers.get(el)?.();
+    if (!openers.has(el)) continue;
+    const instead = openers.get(el).map((open) => open()).find(Boolean);
     // A link to a whole tab shows its tab buttons too.
-    if (openers.has(el)) place ??= (el === target && instead) || target;
+    place ??= (el === target && instead) || target;
   }
   if (place) queueMicrotask(() => place.scrollIntoView());
 }

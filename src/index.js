@@ -1,6 +1,6 @@
-import { evaluate, isName, parseAssignments, parseAttributes, parseExpression } from './expr.js';
+import { evaluate, isName, namesIn, parseAssignments, parseAttributes, parseExpression } from './expr.js';
 import { formatValue, parseFormat, plain } from './format.js';
-import { bindPanels, bindSteps, openTarget } from './panels.js';
+import { bindPanels, bindSteps, onOpen, openTarget } from './panels.js';
 import { createState } from './state.js';
 import STYLES from './styles.css';
 import { bindTable } from './table.js';
@@ -133,14 +133,81 @@ function bindText(el, source) {
   });
 }
 
+/** Splits the value of ag-copy into names. */
+const namesToCopy = (source) => source.trim().split(/[\s,]+/).filter(Boolean);
+
+/** Variables a link must not reset: open tabs and steps, and the answers ag-copy hands over. */
+function keptNames() {
+  const kept = new Set();
+  each('tabs', (el, name) => kept.add(name.trim()));
+  each('steps', (el, name) => kept.add(name.trim()));
+  each('copy', (el, source) => {
+    const names = namesToCopy(source);
+    for (const name of names.length ? names : state.values.keys()) kept.add(name);
+  });
+  return kept;
+}
+
+/** Follows ag-let back to the variables a reader can change. */
+function sources(tree, seen = new Set()) {
+  return namesIn(tree).flatMap((name) => {
+    if (seen.has(name)) return [];
+    seen.add(name);
+    return state.derived.has(name) ? sources(state.derived.get(name), seen) : name;
+  });
+}
+
+/** Resets as few variables as possible to their starting values, so that the condition holds. Changes nothing if it cannot. */
+function reveal(tree) {
+  const holds = () => {
+    try {
+      return !!evaluate(tree, get);
+    } catch {
+      return false; // The element already shows this error.
+    }
+  };
+  if (holds()) return;
+  const kept = keptNames();
+  const { values, initial } = state;
+  const changed = sources(tree).filter((name) => values.has(name) && !kept.has(name) && !Object.is(values.get(name), initial.get(name)));
+  const before = new Map(changed.map((name) => [name, values.get(name)]));
+  const reset = new Set();
+  for (const name of changed) {
+    values.set(name, initial.get(name));
+    reset.add(name);
+    if (holds()) break;
+  }
+  const found = holds();
+  for (const name of [...reset]) {
+    values.set(name, before.get(name));
+    if (!found || holds()) reset.delete(name);
+    else values.set(name, initial.get(name));
+  }
+  for (const name of reset) {
+    // Put the old value back first, so that set() sees the change and updates the page.
+    values.set(name, before.get(name));
+    set(name, initial.get(name));
+  }
+}
+
+function bindShow(el, source) {
+  const tree = parseExpression(source);
+  live(el, 'show', () => el.toggleAttribute('hidden', !evaluate(tree, get)));
+  onOpen(el, () => reveal(tree));
+}
+
 function bindAttributes(el, source) {
   const list = parseAttributes(source);
+  const written = new Map();
   live(el, 'attr', () => {
     for (const { name, tree } of list) {
       const value = evaluate(tree, get);
+      // Readers can change some attributes themselves, such as closing <details>, so only write new results.
+      if (written.has(name) && Object.is(written.get(name), value)) continue;
       if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`"${name}" is not a finite number`);
       if (typeof value === 'boolean' && !name.startsWith('aria-')) el.toggleAttribute(name, value);
       else el.setAttribute(name, plain(value));
+      written.set(name, value);
     }
   });
 }
@@ -171,7 +238,7 @@ function summary(names) {
 }
 
 function bindCopy(el, source) {
-  const names = source.trim().split(/[\s,]+/).filter(Boolean);
+  const names = namesToCopy(source);
   const target = names[0]?.startsWith('#') && document.getElementById(names[0].slice(1));
   if (names.some((name) => name.startsWith('#')) && (names.length > 1 || !target)) {
     throw new Error(names.length > 1 ? 'Copy either one #id or a list of variables' : `No element has the id "${names[0].slice(1)}"`);
@@ -211,6 +278,8 @@ function addStyles() {
 function start() {
   addStyles();
   each('var', (el, name) => bindControl(el, name.trim()));
+  // Before ag-table, which counts the rows that are left.
+  each('show', bindShow);
   const tools = { state, get, set, live, labels, attribute, words: words(document.documentElement.lang) };
   each('tabs', (el, source) => bindPanels(el, source, tools));
   each('steps', (el, source) => bindSteps(el, source, tools));
@@ -221,10 +290,6 @@ function start() {
     live(el, 'let', () => names.forEach(get));
   });
   each('text', bindText);
-  each('show', (el, source) => {
-    const tree = parseExpression(source);
-    live(el, 'show', () => el.toggleAttribute('hidden', !evaluate(tree, get)));
-  });
   each('attr', bindAttributes);
   each('set', (el, source) => {
     const list = parseAssignments(source);
