@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-TW">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
-  <title>API 效能檢視</title>
+  <title>API performance review</title>
   <style>
     body { font: 16px/1.7 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color-scheme: light dark; }
     table { border-collapse: collapse; width: 100%; }
@@ -11,7 +11,9 @@
     pre { padding: 1rem; background: #8882; overflow-x: auto; }
     [popover] { max-width: 20rem; padding: 1rem; }
 
-    /* 函式庫產生的控制項 */
+    @media (max-width: 600px) { th, td { padding-inline: 0.3rem; } }
+
+    /* Controls added by the library */
     [aglaea-ui] { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-block: 1rem; }
     [role="tablist"] { gap: 0; border-bottom: 1px solid; }
     [role="tab"] { font: inherit; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.5rem 1rem; }
@@ -28,54 +30,54 @@
 </head>
 <body>
 <main>
-  <h1>API 效能檢視</h1>
+  <h1>API performance review</h1>
 
-  <h2>端點</h2>
+  <h2>Endpoints</h2>
   <table ag-table="sort search">
-    <thead><tr><th>端點</th><th ag-filter="team">團隊</th><th>P95 延遲</th><th>錯誤率</th></tr></thead>
+    <thead><tr><th>Endpoint</th><th ag-filter="team">Team</th><th>P95 latency</th><th>Error rate</th></tr></thead>
     <tbody>
-      <tr><td>/orders</td><td>訂單</td><td>1,240 ms</td><td>0.8%</td></tr>
-      <tr><td>/search</td><td>搜尋</td><td>860 ms</td><td>0.2%</td></tr>
-      <tr><td>/orders/export</td><td>訂單</td><td>9,300 ms</td><td>2.4%</td></tr>
-      <tr><td>/login</td><td>帳號</td><td>95 ms</td><td>0.1%</td></tr>
+      <tr><td>/orders</td><td>Orders</td><td>1,240 ms</td><td>0.8%</td></tr>
+      <tr><td>/search</td><td>Search</td><td>860 ms</td><td>0.2%</td></tr>
+      <tr><td>/orders/export</td><td>Orders</td><td>9,300 ms</td><td>2.4%</td></tr>
+      <tr><td>/login</td><td>Accounts</td><td>95 ms</td><td>0.1%</td></tr>
     </tbody>
   </table>
-  <button ag-set="team = '訂單'">只看訂單團隊</button>
+  <button ag-set="team = 'Orders'">Show only the Orders team</button>
 
-  <h2>請求流程</h2>
-  <svg viewBox="0 0 300 40" role="img" aria-label="請求經過的三個階段">
+  <h2>Request flow</h2>
+  <svg viewBox="0 0 300 40" role="img" aria-label="The three stages of a request">
     <circle cy="20" r="12" fill="#3b7dd8" cx="50" ag-attr="cx: step * 100 - 50" />
   </svg>
-  <ol ag-steps="step" aria-label="請求流程">
-    <li>閘道驗證身分。</li>
-    <li>先查<button popovertarget="cache-note">快取</button>，沒有命中才往下走。</li>
-    <li>查詢資料庫並寫回快取。</li>
+  <ol ag-steps="step" aria-label="Request flow">
+    <li>The gateway checks who is asking.</li>
+    <li>Look in the <button popovertarget="cache-note">cache</button> first, and go on only if the result is not there.</li>
+    <li>Query the database and store the result in the cache.</li>
   </ol>
-  <div popover id="cache-note">暫時保存結果，下次不必重新計算。</div>
+  <div popover id="cache-note">Keeps a result for a while, so it need not be calculated again.</div>
 
-  <h2>改善方案</h2>
-  <div ag-tabs="plan" aria-label="改善方案">
-    <section id="cache"><h3>加快取</h3><p>兩天完成，預估 P95 下降 40%。</p></section>
-    <section id="index"><h3>加索引</h3><p>半天完成，只影響匯出端點。</p></section>
+  <h2>Improvements</h2>
+  <div ag-tabs="plan" aria-label="Improvements">
+    <section id="cache"><h3>Add a cache</h3><p>Takes two days. P95 should drop by about 40%.</p></section>
+    <section id="index"><h3>Add an index</h3><p>Takes half a day. Only affects the export endpoint.</p></section>
   </div>
 
-  <h2>審核</h2>
+  <h2>Review</h2>
   <fieldset>
-    <legend>匯出改為背景工作</legend>
-    <label><input type="radio" name="d1" ag-var="d1" value="採納"> 採納</label>
-    <label><input type="radio" name="d1" ag-var="d1" value="略過"> 略過</label>
+    <legend>Export in the background</legend>
+    <label><input type="radio" name="d1" ag-var="d1" value="Accept"> Accept</label>
+    <label><input type="radio" name="d1" ag-var="d1" value="Skip"> Skip</label>
   </fieldset>
   <fieldset>
-    <legend>搜尋端點加入限流</legend>
-    <label><input type="radio" name="d2" ag-var="d2" value="採納"> 採納</label>
-    <label><input type="radio" name="d2" ag-var="d2" value="略過"> 略過</label>
+    <legend>Limit the request rate of search</legend>
+    <label><input type="radio" name="d2" ag-var="d2" value="Accept"> Accept</label>
+    <label><input type="radio" name="d2" ag-var="d2" value="Skip"> Skip</label>
   </fieldset>
-  <p ag-show="d1 == '' || d2 == ''">還有項目尚未審核。</p>
-  <button ag-copy="plan d1 d2">複製審核結果給 agent</button>
+  <p ag-show="d1 == '' || d2 == ''">Some items have not been reviewed.</p>
+  <button ag-copy="plan d1 d2">Copy the review for the agent</button>
 
-  <h2>重現指令</h2>
+  <h2>Command to reproduce</h2>
   <pre id="command">curl -s https://api.example.com/orders/export</pre>
-  <button ag-copy="#command">複製指令</button>
+  <button ag-copy="#command">Copy the command</button>
 </main>
 </body>
 </html>

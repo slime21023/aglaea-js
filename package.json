@@ -19,6 +19,8 @@
     "dist",
     "src",
     "docs",
+    "llms.txt",
+    "README.zh-TW.md",
     "examples"
   ],
   "unpkg": "dist/aglaea.min.js",

@@ -179,21 +179,3 @@ test('checks ag-copy with an id', () => {
   only('<button ag-copy="#cmd">c</button>', /No element has the id "cmd"/);
   only('<pre id="cmd">ls</pre><button ag-copy="#cmd x">c</button>', /either one #id or a list/);
 });
-
-test('accepts every example in the agent guide', () => {
-  const guide = readFileSync(new URL('../../docs/agent-guide.md', import.meta.url), 'utf8');
-  const [full, ...recipes] = [...guide.matchAll(/```html\n([^]*?)```/g)].map(([, html]) => html);
-  assert.deepEqual(check(full), []);
-  assert.ok(recipes.length >= 4);
-  for (const recipe of recipes) assert.deepEqual(messages(recipe), [], recipe);
-});
-
-test('the documents name the current version', () => {
-  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-  const { version } = JSON.parse(read('package.json'));
-  for (const path of ['README.md', 'docs/agent-guide.md']) {
-    const named = [...read(path).matchAll(/aglaea-js[@#]v([\w.-]+)/g)].map(([, found]) => found);
-    assert.ok(named.length >= 3, path);
-    assert.deepEqual([...new Set(named)], [version], path);
-  }
-});

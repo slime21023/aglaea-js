@@ -50,18 +50,18 @@ test('runs the example under a CSP without eval', async () => {
   assert.equal(await cost.textContent(), '$1,500');
   assert.equal(await page.locator('rect').getAttribute('width'), '150');
 
-  await page.getByText('看大型客戶情境').click();
+  await page.getByText('Show a large customer').click();
   assert.equal(await cost.textContent(), '$4,000');
   assert.equal(await page.getByRole('slider').inputValue(), '8000');
-  assert.equal(await page.getByLabel('專業版').isChecked(), true);
+  assert.equal(await page.getByLabel('Pro, $0.50 per user').isChecked(), true);
   assert.equal(await over.isVisible(), true);
 
-  await page.getByLabel('備註').fill('第一行\n第二行');
-  await page.getByText('複製結果給 agent').click();
+  await page.getByLabel('Notes').fill('First line\nSecond line');
+  await page.getByText('Copy the result for the agent').click();
   await page.locator('[aglaea-done]').waitFor();
   assert.equal(
     await page.evaluate(() => window.copied),
-    '# 成本評估\n\n- 使用者數 (users): 8000 (initial: 1000)\n- 方案 (plan): pro (initial: basic)\n- cost: 4000\n- 備註 (memo):\n  > 第一行\n  > 第二行\n',
+    '# Cost estimate\n\n- Users (users): 8000 (initial: 1000)\n- Plan (plan): pro (initial: basic)\n- cost: 4000\n- Notes (memo):\n  > First line\n  > Second line\n',
   );
   assert.deepEqual(logs, []);
 });
@@ -144,14 +144,14 @@ hi</textarea><input type="checkbox" ag-var="g" checked>
 
 test('tabs work with the mouse, the keyboard and links', async () => {
   const { page, logs } = await open(embed(review));
-  const index = page.getByRole('tab', { name: '加索引' });
+  const index = page.getByRole('tab', { name: 'Add an index' });
   assert.equal(await page.locator('#index').isVisible(), false);
   await index.click();
   assert.equal(await page.locator('#index').isVisible(), true);
   assert.equal(await page.locator('#cache').isVisible(), false);
   await page.keyboard.press('ArrowRight');
-  assert.equal(await page.getByRole('tab', { selected: true }).textContent(), '加快取');
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), '加快取');
+  assert.equal(await page.getByRole('tab', { selected: true }).textContent(), 'Add a cache');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Add a cache');
   await page.evaluate(() => { location.hash = 'index'; });
   await page.locator('#index').waitFor();
   assert.deepEqual(logs, []);
@@ -159,21 +159,29 @@ test('tabs work with the mouse, the keyboard and links', async () => {
 
 test('steps drive other elements and stop at both ends', async () => {
   const { page, logs } = await open(embed(review));
-  const next = page.getByRole('button', { name: '下一步' });
+  const next = page.getByRole('button', { name: 'Next' });
   await next.click();
   await next.click();
   await next.click({ force: true });
-  assert.equal(await page.locator('ol > li:visible').innerText(), '查詢資料庫並寫回快取。');
+  assert.equal(await page.locator('ol > li:visible').innerText(), 'Query the database and store the result in the cache.');
   assert.equal(await page.locator('circle').getAttribute('cx'), '250');
   assert.equal(await next.getAttribute('aria-disabled'), 'true');
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), '下一步');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Next');
+  assert.deepEqual(logs, []);
+});
+
+test('controls the library adds are in Chinese on a Chinese page', async () => {
+  const { page, logs } = await open(embed(review).replace('lang="en"', 'lang="zh-TW"'));
+  assert.equal(await page.getByRole('button', { name: '下一步' }).isVisible(), true);
+  assert.equal(await page.getByLabel('搜尋').isVisible(), true);
+  assert.equal(await page.getByText('4 / 4 列').isVisible(), true);
   assert.deepEqual(logs, []);
 });
 
 test('tables sort, search and filter', async () => {
   const { page, logs } = await open(embed(review));
   const names = () => page.locator('tbody tr:visible td:first-child').allTextContents();
-  const latency = page.getByRole('button', { name: 'P95 延遲' });
+  const latency = page.getByRole('button', { name: 'P95 latency' });
   await latency.click();
   assert.deepEqual(await names(), ['/login', '/search', '/orders', '/orders/export']);
   await latency.click();
@@ -181,13 +189,13 @@ test('tables sort, search and filter', async () => {
   await latency.click();
   assert.deepEqual(await names(), ['/orders', '/search', '/orders/export', '/login']);
 
-  await page.getByText('只看訂單團隊').click();
+  await page.getByText('Show only the Orders team').click();
   assert.deepEqual(await names(), ['/orders', '/orders/export']);
-  assert.equal(await page.getByLabel('團隊').inputValue(), '訂單');
+  assert.equal(await page.getByLabel('Team').inputValue(), 'Orders');
   await page.getByRole('searchbox').fill('EXPORT');
   assert.deepEqual(await names(), ['/orders/export']);
-  assert.equal(await page.getByText('1 / 4 列').isVisible(), true);
-  await page.getByLabel('團隊').selectOption('');
+  assert.equal(await page.getByText('1 of 4 rows').isVisible(), true);
+  await page.getByLabel('Team').selectOption('');
   await page.getByRole('searchbox').fill('');
   assert.equal((await names()).length, 4);
   assert.deepEqual(logs, []);
@@ -204,18 +212,18 @@ test('blank cells sort last in both directions', async () => {
 
 test('review items start unanswered and copy with labels', async () => {
   const { page, logs } = await open(embed(review));
-  const pending = page.getByText('還有項目尚未審核');
+  const pending = page.getByText('Some items have not been reviewed');
   assert.equal(await pending.isVisible(), true);
-  await page.getByRole('group', { name: '匯出改為背景工作' }).getByLabel('採納').check();
-  await page.getByText('複製審核結果').click();
+  await page.getByRole('group', { name: 'Export in the background' }).getByLabel('Accept').check();
+  await page.getByText('Copy the review').click();
   await page.locator('[aglaea-done]').waitFor();
   assert.equal(
     await page.evaluate(() => window.copied),
-    '# API 效能檢視\n\n- 改善方案 (plan): cache\n- 匯出改為背景工作 (d1): 採納 (initial: (empty))\n- 搜尋端點加入限流 (d2): (empty)\n',
+    '# API performance review\n\n- Improvements (plan): cache\n- Export in the background (d1): Accept (initial: (empty))\n- Limit the request rate of search (d2): (empty)\n',
   );
-  await page.getByRole('group', { name: '搜尋端點加入限流' }).getByLabel('略過').check();
+  await page.getByRole('group', { name: 'Limit the request rate of search' }).getByLabel('Skip').check();
   assert.equal(await pending.isVisible(), false);
-  await page.getByText('複製指令').click();
+  await page.getByText('Copy the command').click();
   await page.waitForFunction(() => window.copied.startsWith('curl'));
   assert.equal(await page.evaluate(() => window.copied), 'curl -s https://api.example.com/orders/export');
   assert.deepEqual(logs, []);
@@ -340,7 +348,7 @@ for (const [name, html] of Object.entries({ decision, research })) {
 
 test('the research report leads from each claim to its evidence and back', async () => {
   const { page, logs } = await open(inline(research, library));
-  await page.getByRole('link', { name: '快取能加快訂單查詢' }).click();
+  await page.getByRole('link', { name: 'A cache speeds up order lookups' }).click();
   await shows(page, '#claim-order-cache', true);
   await page.locator('#claim-order-cache a').click();
   await shows(page, '#fig-cache', true);

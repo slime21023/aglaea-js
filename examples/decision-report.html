@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-TW">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
-  <title>API 效能檢視：決策報告</title>
+  <title>API performance review: decision report</title>
   <style>
-    /* 變數：想換顏色、字型、尺寸，只改這裡 */
+    /* Variables: change colours, fonts and sizes here */
     :root {
       color-scheme: light dark;
       --accent: light-dark(#1746d1, #9db4ff);
@@ -24,7 +24,7 @@
       --side: 14rem;
     }
 
-    /* 版面與文字 */
+    /* Layout and text */
     * { box-sizing: border-box; min-width: 0; }
     body { margin: 0; color: var(--ink); background: var(--bg); font: var(--size)/1.75 var(--font); overflow-wrap: break-word; }
     main { max-width: calc(var(--width) + var(--side) + 3rem + 40px); margin: auto; padding: clamp(2rem, 6vw, 4.5rem) 20px var(--gap); }
@@ -44,14 +44,14 @@
     .bar { fill: var(--accent); }
     .goal { fill: var(--ink); }
 
-    /* 表格 */
+    /* Tables */
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: 0.7rem 0.8rem 0.7rem 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: baseline; }
     th:last-child, td:last-child { padding-right: 0; }
     thead th { border-bottom-color: var(--ink); color: var(--muted); font-size: 0.86em; }
     .num { text-align: end; font-variant-numeric: tabular-nums; }
 
-    /* 控制項 */
+    /* Controls */
     button { min-height: 44px; padding: 0.3em 1em; border: 1px solid var(--muted); border-radius: 6px; color: inherit; background: none; font: inherit; cursor: pointer; }
     .primary { border-color: var(--accent); color: var(--on-accent); background: var(--accent); font-weight: 700; }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -60,14 +60,14 @@
     .pick { display: flex; gap: 1.1em; margin-block: -0.6rem; }
     .pick label { display: flex; gap: 0.4em; align-items: center; min-height: 44px; white-space: nowrap; }
 
-    /* 函式庫產生的排序按鈕 */
+    /* Sort buttons added by the library */
     [aglaea-sort] { all: unset; display: inline-flex; gap: 0.3em; align-items: center; min-height: 44px; margin-block: -0.6rem; white-space: nowrap; cursor: pointer; }
     [aglaea-sort]:focus-visible { outline: 3px solid var(--accent); }
     [aglaea-sort]::after { content: "↕"; opacity: 0.5; }
     [aria-sort="ascending"] > [aglaea-sort]::after { content: "↑"; opacity: 1; }
     [aria-sort="descending"] > [aglaea-sort]::after { content: "↓"; opacity: 1; }
 
-    /* 參照資訊：旁註、名詞、附錄 */
+    /* Reference material: side notes, terms, appendix */
     aside { padding-top: 0.5rem; border-top: 2px solid var(--accent); color: var(--muted); font-size: 0.86em; line-height: 1.6; }
     aside b { display: block; color: var(--ink); }
     [popovertarget] { min-height: 0; padding: 0; border: 0; border-bottom: 2px dotted var(--accent); border-radius: 0; }
@@ -82,8 +82,10 @@
       section > aside { grid-column: 2; grid-row: span 3; }
       section > .cards { grid-column: 1 / -1; }
     }
-    /* 手機上，寬表格的每一列改成一張卡片 */
+    /* On phones, each row of a wide table becomes a card */
     @media (max-width: 600px) {
+      th, td { padding-right: 0.25rem; }
+      [aglaea-sort] { white-space: normal; }
       .cards thead { display: none; }
       .cards tr { display: block; padding-block: 0.8rem; border-bottom: 1px solid var(--line); }
       .cards :is(th, td) { display: flex; padding: 0.15rem 0; border: 0; }
@@ -105,62 +107,62 @@
 <body>
 <main ag-let="avg = 620 - 575 * hit / 100; answered = (d1 == '' ? 0 : 1) + (d2 == '' ? 0 : 1) + (d3 == '' ? 0 : 1)">
   <header>
-    <h1>先替匯出加索引，本週就能見效</h1>
-    <p class="lead">八個端點有三個回應超過 1 秒，匯出最慢。建議三項都做，合計五個工作天，先做半天就能完成的索引。</p>
-    <p class="meta">API 效能檢視，範例資料，統計期間 2026-12-14 至 2026-12-20</p>
+    <h1>Index exports first and see results this week</h1>
+    <p class="lead">Three of eight endpoints take over 1 second, and export is the slowest. We recommend doing all three changes, five working days in total, starting with the index, which takes half a day.</p>
+    <p class="meta">API performance review, sample data, 2026-12-14 to 2026-12-20</p>
   </header>
 
   <section id="decide">
-    <h2>需要你決定三件事</h2>
+    <h2>Three decisions for you</h2>
     <table class="cards">
-      <thead><tr><th>做法</th><th>解決什麼</th><th>工時</th><th>風險</th><th>決定</th></tr></thead>
+      <thead><tr><th>Change</th><th>What it solves</th><th>Effort</th><th>Risk</th><th>Decision</th></tr></thead>
       <tbody>
-        <tr><th scope="row">匯出加索引</th><td data-label="解決什麼">匯出不再掃描整張表</td><td data-label="工時">半天</td><td data-label="風險">低，寫入略慢</td><td data-label="決定"><span class="pick"><label><input type="radio" name="d1" ag-var="d1" value="採納" aria-label="匯出加索引：採納"> 採納</label><label><input type="radio" name="d1" ag-var="d1" value="略過" aria-label="匯出加索引：略過"> 略過</label></span></td></tr>
-        <tr><th scope="row">訂單查詢加快取</th><td data-label="解決什麼">減少重複的資料庫查詢</td><td data-label="工時">兩天</td><td data-label="風險">中，要處理失效</td><td data-label="決定"><span class="pick"><label><input type="radio" name="d2" ag-var="d2" value="採納" aria-label="訂單查詢加快取：採納"> 採納</label><label><input type="radio" name="d2" ag-var="d2" value="略過" aria-label="訂單查詢加快取：略過"> 略過</label></span></td></tr>
-        <tr><th scope="row">匯出改為背景工作</th><td data-label="解決什麼">使用者不必等匯出完成</td><td data-label="工時">兩天半</td><td data-label="風險">中，操作方式改變</td><td data-label="決定"><span class="pick"><label><input type="radio" name="d3" ag-var="d3" value="採納" aria-label="匯出改為背景工作：採納"> 採納</label><label><input type="radio" name="d3" ag-var="d3" value="略過" aria-label="匯出改為背景工作：略過"> 略過</label></span></td></tr>
+        <tr><th scope="row">Index exports</th><td data-label="What it solves">Exports stop scanning the whole table</td><td data-label="Effort">Half a day</td><td data-label="Risk">Low; writes are slightly slower</td><td data-label="Decision"><span class="pick"><label><input type="radio" name="d1" ag-var="d1" value="Accept" aria-label="Index exports: Accept"> Accept</label><label><input type="radio" name="d1" ag-var="d1" value="Skip" aria-label="Index exports: Skip"> Skip</label></span></td></tr>
+        <tr><th scope="row">Cache order lookups</th><td data-label="What it solves">Fewer repeated database queries</td><td data-label="Effort">Two days</td><td data-label="Risk">Medium; stale entries must be handled</td><td data-label="Decision"><span class="pick"><label><input type="radio" name="d2" ag-var="d2" value="Accept" aria-label="Cache order lookups: Accept"> Accept</label><label><input type="radio" name="d2" ag-var="d2" value="Skip" aria-label="Cache order lookups: Skip"> Skip</label></span></td></tr>
+        <tr><th scope="row">Export in the background</th><td data-label="What it solves">Users need not wait for the export</td><td data-label="Effort">Two and a half days</td><td data-label="Risk">Medium; the way people use it changes</td><td data-label="Decision"><span class="pick"><label><input type="radio" name="d3" ag-var="d3" value="Accept" aria-label="Export in the background: Accept"> Accept</label><label><input type="radio" name="d3" ag-var="d3" value="Skip" aria-label="Export in the background: Skip"> Skip</label></span></td></tr>
       </tbody>
     </table>
-    <p class="done"><button class="primary" ag-copy="d1 d2 d3">複製決定給 agent</button> <span>已決定 <b ag-text="answered">0</b> / 3 項</span></p>
+    <p class="done"><button class="primary" ag-copy="d1 d2 d3">Copy the decisions for the agent</button> <span><b ag-text="answered">0</b> of 3 decided</span></p>
   </section>
 
   <section id="why">
-    <h2>問題集中在訂單與報表</h2>
-    <p>目標是 <button popovertarget="p95">P95</button> 不超過 1,000 ms。三個超標的端點中，有兩個屬於訂單團隊。</p>
-    <aside><b>為什麼不先做快取？</b>匯出每天只有 1,900 次，條件也很少相同，快取幫助不大。</aside>
+    <h2>The problems are in orders and reports</h2>
+    <p>The target is a <button popovertarget="p95">P95</button> of at most 1,000 ms. Two of the three endpoints that miss it belong to the Orders team.</p>
+    <aside><b>Why not start with a cache?</b>There are only 1,900 exports a day and they rarely ask for the same data, so a cache would help little.</aside>
     <table ag-table="sort">
-      <thead><tr><th>端點</th><th>團隊</th><th class="num">P95 延遲</th><th class="num">錯誤率</th></tr></thead>
+      <thead><tr><th>Endpoint</th><th>Team</th><th class="num">P95 latency</th><th class="num">Error rate</th></tr></thead>
       <tbody>
-        <tr><td><code>/orders/export</code></td><td>訂單</td><td class="num"><b class="bad">9,300 ms</b></td><td class="num">2.4%</td></tr>
-        <tr><td><code>/reports</code></td><td>報表</td><td class="num"><b class="bad">2,700 ms</b></td><td class="num">1.1%</td></tr>
-        <tr><td><code>/orders</code></td><td>訂單</td><td class="num"><b class="bad">1,240 ms</b></td><td class="num">0.8%</td></tr>
-        <tr><td><code>/search</code></td><td>搜尋</td><td class="num">860 ms</td><td class="num">0.2%</td></tr>
-        <tr><td><code>/webhooks</code></td><td>整合</td><td class="num">410 ms</td><td class="num">0.6%</td></tr>
-        <tr><td><code>/users/me</code></td><td>帳號</td><td class="num">180 ms</td><td class="num">0.1%</td></tr>
+        <tr><td><code>/orders/<wbr>export</code></td><td>Orders</td><td class="num"><b class="bad">9,300 ms</b></td><td class="num">2.4%</td></tr>
+        <tr><td><code>/reports</code></td><td>Reports</td><td class="num"><b class="bad">2,700 ms</b></td><td class="num">1.1%</td></tr>
+        <tr><td><code>/orders</code></td><td>Orders</td><td class="num"><b class="bad">1,240 ms</b></td><td class="num">0.8%</td></tr>
+        <tr><td><code>/search</code></td><td>Search</td><td class="num">860 ms</td><td class="num">0.2%</td></tr>
+        <tr><td><code>/webhooks</code></td><td>Partners</td><td class="num">410 ms</td><td class="num">0.6%</td></tr>
+        <tr><td><code>/users/me</code></td><td>Accounts</td><td class="num">180 ms</td><td class="num">0.1%</td></tr>
       </tbody>
     </table>
-    <p class="meta">紅字表示超過目標。另有兩個端點低於 150 ms，未列出。</p>
-    <div popover id="p95">P95：95% 的請求能在這個時間內完成。</div>
+    <p class="meta">Red means over the target. Two more endpoints are under 150 ms and not listed.</p>
+    <div popover id="p95">P95: 95% of requests finish within this time.</div>
   </section>
 
   <section id="cache">
-    <h2>快取命中率要到 56%，訂單查詢才會達標</h2>
-    <label class="control">快取命中率 <output><b ag-text="hit">60</b>%</output>
+    <h2>Order lookups meet the target once the cache hit rate reaches 56%</h2>
+    <label class="control">Cache hit rate <output><b ag-text="hit">60</b>%</output>
       <input type="range" ag-var="hit" min="0" max="90" step="1" value="60"></label>
-    <svg viewBox="0 0 620 28" preserveAspectRatio="none" role="img" aria-label="估算平均延遲與 300 ms 目標的比較">
+    <svg viewBox="0 0 620 28" preserveAspectRatio="none" role="img" aria-label="Estimated average latency against the 300 ms target">
       <rect class="track" width="620" height="28" /><rect class="bar" width="275" height="28" ag-attr="width: avg" /><rect class="goal" x="299" width="2" height="28" />
     </svg>
-    <aside><b>算法</b>未命中 620 ms、命中 45 ms，按命中率加權。實際結果會受流量尖峰影響。</aside>
-    <p>訂單查詢的平均延遲估計為 <b ag-text="avg" ag-format="number 0">275</b> ms，直線是 300 ms 目標。<b class="good" ag-show="avg <= 300">可以達標。</b><b class="bad" ag-show="avg > 300" hidden>還不能達標。</b></p>
+    <aside><b>How it is calculated</b>620 ms for a miss and 45 ms for a hit, weighted by the hit rate. Traffic peaks will affect the real result.</aside>
+    <p>The estimated average latency of order lookups is <b ag-text="avg" ag-format="number 0">275</b> ms. The vertical line is the 300 ms target. <b class="good" ag-show="avg <= 300">This meets the target.</b><b class="bad" ag-show="avg > 300" hidden>This misses the target.</b></p>
   </section>
 
   <section id="reference">
-    <h2>參考資料</h2>
-    <details><summary>請求流程與各段耗時</summary>
-      <ol><li>閘道驗證身分，約 15 ms。</li><li>先查快取，命中時約 45 ms 就能回應。</li><li>沒有命中時查詢資料庫，平均約 560 ms，再寫回快取。</li></ol></details>
-    <details><summary>重現最慢的請求</summary>
+    <h2>Reference</h2>
+    <details><summary>Request flow and time per stage</summary>
+      <ol><li>The gateway checks who is asking, about 15 ms.</li><li>The cache is checked first; a hit is answered in about 45 ms.</li><li>On a miss, the database is queried, about 560 ms on average, and the result is stored in the cache.</li></ol></details>
+    <details><summary>Reproduce the slowest request</summary>
       <pre id="command"><code>curl -s -o /dev/null -w "%{time_total}\n" \
   https://api.example.com/orders/export?from=2026-12-01</code></pre>
-      <button ag-copy="#command">複製指令</button></details>
+      <button ag-copy="#command">Copy the command</button></details>
   </section>
 </main>
 </body>
